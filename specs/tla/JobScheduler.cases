@@ -1,0 +1,37 @@
+# One bounded scheduler with separate interleaving scenarios.
+base JobSchedulerLease
+base JobSchedulerRetry
+base JobSchedulerInputs
+base JobSchedulerPools
+base JobSchedulerRestart
+base JobSchedulerReads
+base JobSchedulerImportRead
+fault JobSchedulerLease stale-job CommitUsesAuthority
+fault JobSchedulerLease stale-shard CommitUsesAuthority
+fault JobSchedulerInputs stale-generation CommitUsesAuthority
+fault JobSchedulerInputs stale-input CommitUsesAuthority
+fault JobSchedulerLease cancel-version CancelVersionBound
+fault JobSchedulerPools cancel-cleanup CancelVersionBound
+fault JobSchedulerRetry duplicate-retry RetryIsSingle
+fault JobSchedulerRetry stale-retry RetryUsesAuthority
+fault JobSchedulerPools retry-control RetryKeepsFailedParent
+fault JobSchedulerLease overbook-queue OrdinaryBackpressure
+fault JobSchedulerPools shared-interactive InteractiveIsolation
+fault JobSchedulerPools leak-permit PermitOwnership
+fault JobSchedulerPools cleanup-resurrection CleanupStaysDeleted
+fault JobSchedulerReads unscoped-reads ScopedReads
+fault JobSchedulerImportRead import-generation ImportReadContract
+fault JobSchedulerImportRead import-read-stale ImportReadContract
+reach JobSchedulerLease NoCurrentReplay
+reach JobSchedulerLease NoReclaimedWin
+reach JobSchedulerLease NoRenewal
+reach JobSchedulerLease NoCancelWin
+reach JobSchedulerLease NoDeadlineFailure
+reach JobSchedulerRetry NoRetrySuccessor
+reach JobSchedulerPools NoIsolatedProgress
+reach JobSchedulerPools NoCleanupFailure
+reach JobSchedulerRestart NoRestartedWork
+reach JobSchedulerInputs NoDependencyBlock
+reach JobSchedulerReads NoFilteredRead
+reach JobSchedulerImportRead NoImportedDraftRead
+reach JobSchedulerImportRead NoImportedJobHiddenAfterRevocation

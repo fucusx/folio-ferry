@@ -1,0 +1,161 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-white-ground, #FFFFFF);
+      font-family: "Outfit", sans-serif;
+    }
+
+    #s1-stage {
+      position: absolute;
+      inset: 0;
+    }
+
+    #s1-top {
+      position: absolute;
+      left: 96px;
+      right: 96px;
+      top: 84px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    #s1-head {
+      font-family: "Outfit", sans-serif;
+      font-size: 88px;
+      font-weight: 600;
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+      color: var(--color-white-ink, #0B1D26);
+    }
+
+    #s1-rule {
+      width: 120px;
+      height: 4px;
+      background: var(--color-accent-dark, #0D9488);
+      transform-origin: right center;
+    }
+
+    #s1-wrap {
+      position: absolute;
+      left: 220px;
+      top: 220px;
+      width: 640px;
+      height: 640px;
+    }
+
+    #s1-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    #s1-bot {
+      position: absolute;
+      right: 96px;
+      bottom: 84px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 30px;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      color: #47626E;
+    }
+  </style>
+
+  <div id="root" data-composition-id="sq1-source" data-width="1080" data-height="1080">
+    <div id="s1-stage" class="clip" data-start="0" data-duration="2.8">
+      <div id="s1-top">
+        <div id="s1-head">SOURCE</div>
+        <div id="s1-rule"></div>
+      </div>
+
+      <div id="s1-wrap" data-layout-allow-overflow>
+        <svg id="s1-svg" viewBox="0 0 120 120" fill="none">
+          <defs id="s1-defs"></defs>
+          <g id="s1-ribbons"></g>
+        </svg>
+      </div>
+
+      <div id="s1-bot">IMMUTABLE REVISION</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const NS = "http://www.w3.org/2000/svg";
+      const RIBBONS = 8, Y_TOP = 18, Y_BOT = 102, HEIGHT = Y_BOT - Y_TOP, SAMPLES = 38;
+      const defsEl = document.getElementById("s1-defs"), groupEl = document.getElementById("s1-ribbons");
+      const pathEls = [], stopSets = [];
+
+      for (let i = 0; i < RIBBONS; i++) {
+        const lg = document.createElementNS(NS, "linearGradient");
+        lg.setAttribute("id", "s1-rg-" + i); lg.setAttribute("gradientUnits", "userSpaceOnUse");
+        lg.setAttribute("x1", "0"); lg.setAttribute("y1", String(Y_TOP)); lg.setAttribute("x2", "0"); lg.setAttribute("y2", String(Y_BOT));
+        const s0 = document.createElementNS(NS, "stop"); s0.setAttribute("offset", "0%"); s0.setAttribute("stop-color", "#0B1D26"); s0.setAttribute("stop-opacity", "0.98");
+        const s1 = document.createElementNS(NS, "stop"); s1.setAttribute("stop-color", "#134E4A"); s1.setAttribute("stop-opacity", "0.94");
+        const s2 = document.createElementNS(NS, "stop"); s2.setAttribute("stop-color", "#14B8A6"); s2.setAttribute("stop-opacity", "0.48");
+        const s3 = document.createElementNS(NS, "stop"); s3.setAttribute("stop-color", "#0F3F3C"); s3.setAttribute("stop-opacity", "1");
+        const s4 = document.createElementNS(NS, "stop"); s4.setAttribute("offset", "100%"); s4.setAttribute("stop-color", "#0D9488"); s4.setAttribute("stop-opacity", "0.94");
+        lg.append(s0, s1, s2, s3, s4);
+        defsEl.appendChild(lg);
+        stopSets.push([s1, s2, s3, s4]);
+        const p = document.createElementNS(NS, "path"); p.setAttribute("fill", "url(#s1-rg-" + i + ")"); groupEl.appendChild(p); pathEls.push(p);
+      }
+
+      function ribbonPath(pts) {
+        const n = pts.length, left = new Array(n), right = new Array(n);
+        for (let k = 0; k < n; k++) {
+          const [x, y, hw] = pts[k];
+          if (k === 0 || k === n - 1) { left[k] = [x - hw, y]; right[k] = [x + hw, y]; continue; }
+          const dx = pts[k + 1][0] - pts[k - 1][0], dy = pts[k + 1][1] - pts[k - 1][1];
+          const len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+          left[k] = [x + nx * hw, y + ny * hw]; right[k] = [x - nx * hw, y - ny * hw];
+        }
+        let d = "M" + left[0][0].toFixed(2) + " " + left[0][1].toFixed(2);
+        for (let k = 1; k < n; k++) d += " L" + left[k][0].toFixed(2) + " " + left[k][1].toFixed(2);
+        for (let k = n - 1; k >= 0; k--) d += " L" + right[k][0].toFixed(2) + " " + right[k][1].toFixed(2);
+        return d + " Z";
+      }
+
+      const state = { span: 30, shift: 2.5, tilt: 12.5, waveY: 16, foldMod: 0.34, baseHw: 2.42, tailOp: 0.35 };
+      function renderRibbons() {
+        for (let i = 0; i < RIBBONS; i++) {
+          const u = (i / (RIBBONS - 1)) * 2 - 1, x0 = 60 + u * state.span, yC = 60 - u * state.tilt + state.waveY;
+          const pts = new Array(SAMPLES + 1);
+          for (let s = 0; s <= SAMPLES; s++) {
+            const y = Y_TOP + (s / SAMPLES) * HEIGHT, d = (y - yC) / 9.6;
+            const mod = 1 - state.foldMod * Math.exp(-Math.pow(d + 0.18, 2) * 1.8) + state.foldMod * 0.45 * Math.exp(-Math.pow(d - 0.6, 2) * 1.5);
+            pts[s] = [x0 + state.shift * Math.tanh(d), y, state.baseHw * mod];
+          }
+          pathEls[i].setAttribute("d", ribbonPath(pts));
+          const [s1, s2, s3, s4] = stopSets[i];
+          s1.setAttribute("offset", Math.max(4, Math.min(84, ((yC - 10 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+          s2.setAttribute("offset", Math.max(8, Math.min(90, ((yC - 2 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+          s3.setAttribute("offset", Math.max(12, Math.min(96, ((yC + 5.5 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+          s4.setAttribute("stop-opacity", state.tailOp.toFixed(2));
+        }
+      }
+
+      gsap.set("#s1-bot", { opacity: 0, filter: "blur(6px)" });
+      gsap.set("#s1-rule", { scaleX: 1 });
+      gsap.set("#s1-wrap", { scale: 1 });
+      renderRibbons();
+
+      const tl = gsap.timeline({ paused: true });
+      tl.to(state, { span: 32.5, shift: 8.6, tilt: 14.5, waveY: -4, foldMod: 0.54, tailOp: 0.94, duration: 1.20, ease: "expo.out", onUpdate: renderRibbons }, 0.04);
+      tl.fromTo("#s1-rule", { scaleX: 1 }, { scaleX: 2.1, duration: 0.44, ease: "expo.out", immediateRender: false }, 0.24);
+      tl.fromTo("#s1-bot", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.34, ease: "power3.out", immediateRender: false }, 0.28);
+
+      // 2.10 - 2.74s: Surge straight into Policy gate seam and land before cut
+      tl.fromTo(["#s1-top", "#s1-bot"], { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: 0.26, ease: "power3.in", immediateRender: false }, 2.10);
+      tl.fromTo("#s1-wrap", { scale: 1 }, { scale: 1.44, duration: 0.64, ease: "power2.inOut", immediateRender: false }, 2.10);
+      tl.to(state, { shift: 17.0, tilt: 17.5, waveY: -11, baseHw: 2.78, duration: 0.64, ease: "power2.inOut", onUpdate: renderRibbons }, 2.10);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["sq1-source"] = tl;
+    })();
+  </script>
+</template>

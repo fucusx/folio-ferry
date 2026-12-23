@@ -1,0 +1,17 @@
+# Baselines, unsafe variants, and negated normal-path witnesses.
+base Publication
+base Revocation
+fault Revocation omit-receipt DurableMutationBundle
+fault Publication reuse-key ReplayMatchesOriginal
+fault Publication stale-cas ReviewedVersion
+fault Revocation stale-source PublishedArtifactOnly
+fault Revocation stale-auth AuthorizedAtRelease
+fault Revocation unknown-auth AuthorizedAtRelease
+fault Revocation stale-fence CurrentLeaseActivation
+fault Revocation block-withdraw WithdrawIndependentOfQueue
+fault Publication publish-overflow PublishBackpressure
+fault Revocation invalid-span EvidenceCoordinates
+reach Publication NoRawReadBeforeIndex
+reach Revocation NoSearchHit
+reach Revocation NoEvidenceRead
+reach Revocation NoReplayAfterWithdraw

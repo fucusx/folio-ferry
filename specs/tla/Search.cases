@@ -1,0 +1,82 @@
+# Three lanes, visible-only scores, whole-window rerank, final release and deadline.
+base Search
+fault Search unfiltered-model RerankInputSafe
+fault Search filter-after-score VisibleRanks
+fault Search raw-rank VisibleRanks
+fault Search mixed-window WholeWindow
+fault Search fallback-consent HonestPartial
+fault Search fallback-terminal RerankTerminal
+fault Search ignore-authority SearchReleaseCurrent
+fault Search old-plan SearchReleaseCurrent
+reach Search NoHybridRerank
+reach Search NoWholeFallback
+reach Search NoStageFallback
+reach Search NoFallbackDeclined
+reach Search NoFailClosedMode
+reach Search NoMismatchRejected
+reach Search NoDeadlineStopped
+reach Search NoTopKTruncation
+# Budget vs true empty and explicit two-sided degradation.
+base SearchDegrade
+fault SearchDegrade partial-without-consent HonestPartial
+fault SearchDegrade empty-on-limit HonestPartial
+reach SearchDegrade NoPartialChannel
+reach SearchDegrade NoCandidateLimited
+reach SearchDegrade NoRoundLimited
+reach SearchDegrade NoGenuineEmpty
+# Optional cache revalidates live authority even if atomically keyed watermarks match.
+base SearchMemo
+fault SearchMemo memo-key MemoBoundAndRechecked
+fault SearchMemo memo-no-recheck MemoBoundAndRechecked
+reach SearchMemo NoMemoHit
+reach SearchMemo NoMemoRevocation
+reach SearchMemo NoMemoLostManifest
+# HOT query parameters reuse physical rows; model/space cutover never accepts old encoding.
+base SearchOnline
+fault SearchOnline hot-memo MemoBoundAndRechecked
+fault SearchOnline hot-limit OnlinePlanCurrent
+fault SearchOnline stale-encoding ANNCompatible
+reach SearchOnline NoHotMemoMiss
+reach SearchOnline NoHotReusedRows
+reach SearchOnline NoSameWidthAbort
+reach SearchOnline NoVocabularyAbort
+reach SearchOnline NoPinAbort
+# Actual resource KB and direct vs inherited grants; independent filter exclusions.
+base SearchScope
+fault SearchScope scope-bypass ScopeSafe
+fault SearchScope role-expansion ScopeSafe
+fault SearchScope filter-doc ScopeFixture
+fault SearchScope filter-collection ScopeFixture
+fault SearchScope filter-tags ScopeFixture
+fault SearchScope filter-from ScopeFixture
+fault SearchScope filter-until ScopeFixture
+reach SearchScope NoFilterIntersection
+reach SearchScope NoOtherKbRead
+reach SearchScope NoDirectRead
+reach SearchScope NoForeignManagerDenied
+# Distinct current permission at model dispatch, response, and caller delivery.
+base SearchEgress
+fault SearchEgress read-as-egress RerankInputSafe
+fault SearchEgress egress-policy-bypass SearchReleaseCurrent
+reach SearchEgress NoEgressWindow
+reach SearchEgress NoRestrictedReadableHit
+reach SearchEgress NoLateEgressDenied
+reach SearchEgress NoLateEgressUnknown
+reach SearchEgress NoLateModelDisabled
+# Active index pages and independent evidence share the frozen UTF-8 read logic.
+base SearchChunks
+fault SearchChunks cursor-generation ChunksBoundAndOrdered
+fault SearchChunks snippet-split SnippetCoordinates
+fault SearchChunks evidence-truncate EvidenceSourceCurrent
+fault SearchChunks evidence-stale EvidenceSourceCurrent
+fault SearchChunks evidence-invalid EvidenceSourceCurrent
+reach SearchChunks NoSecondChunkPage
+reach SearchChunks NoStaleChunkPageAbort
+reach SearchChunks NoExpiredChunkPage
+reach SearchChunks NoEvidenceWithoutIndex
+reach SearchChunks NoEvidenceDependencyDenial
+reach SearchChunks NoLinkedExcerpt
+reach SearchChunks NoEvidenceByteLimit
+reach SearchChunks NoEvidenceTooLarge
+reach SearchChunks NoInvalidEvidence
+reach SearchChunks NoStaleEvidence

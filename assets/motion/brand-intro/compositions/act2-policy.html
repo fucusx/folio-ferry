@@ -1,0 +1,270 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-white-ground, #FFFFFF);
+      font-family: "Outfit", sans-serif;
+    }
+
+    #a2-stage {
+      position: absolute;
+      inset: 0;
+    }
+
+    #a2-white-layer {
+      position: absolute;
+      inset: 0;
+      background: var(--color-white-ground, #FFFFFF);
+      z-index: 1;
+    }
+
+    #a2-mint-layer {
+      position: absolute;
+      inset: 0;
+      background: var(--color-accent-light, #5EEAD4);
+      z-index: 2;
+    }
+
+    #a2-dark-layer {
+      position: absolute;
+      inset: 0;
+      background: var(--color-dark-ground, #0B1D26);
+      z-index: 3;
+    }
+
+    #a2-glow {
+      position: absolute;
+      left: -40px;
+      top: -60px;
+      width: 1120px;
+      height: 1120px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(94, 234, 212, 0.16) 0%, rgba(11, 29, 38, 0) 66%);
+      pointer-events: none;
+    }
+
+    .a2-wrap {
+      position: absolute;
+      left: 540px;
+      top: 120px;
+      width: 840px;
+      height: 840px;
+    }
+
+    .a2-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    #a2-panel {
+      position: absolute;
+      left: 992px;
+      top: 372px;
+      width: 780px;
+      z-index: 5;
+    }
+
+    #a2-kicker {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      color: var(--color-accent-light, #5EEAD4);
+    }
+
+    #a2-kicker-bar {
+      width: 6px;
+      height: 26px;
+      background: var(--color-accent-light, #5EEAD4);
+    }
+
+    #a2-title {
+      margin-top: 20px;
+      font-family: "Outfit", sans-serif;
+      font-size: 128px;
+      font-weight: 600;
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+      color: var(--color-dark-ink, #F8FAFC);
+    }
+
+    #a2-cascade {
+      margin-top: 34px;
+      display: flex;
+      align-items: center;
+      gap: 34px;
+    }
+
+    .a2-chip {
+      display: inline-block;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 32px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: #94B4C1;
+    }
+  </style>
+
+  <div id="root" data-composition-id="act2-policy" data-width="1920" data-height="1080">
+    <div id="a2-stage" class="clip" data-start="0" data-duration="3.2">
+      <div id="a2-white-layer" data-layout-ignore>
+        <div id="a2-wrap-w" class="a2-wrap" data-layout-allow-overflow>
+          <svg class="a2-svg" viewBox="0 0 120 120" fill="none">
+            <defs id="a2-defs-w"></defs>
+            <g id="a2-rib-w"></g>
+          </svg>
+        </div>
+      </div>
+
+      <div id="a2-mint-layer" data-layout-ignore>
+        <div id="a2-wrap-m" class="a2-wrap" data-layout-allow-overflow>
+          <svg class="a2-svg" viewBox="0 0 120 120" fill="none">
+            <g id="a2-rib-m"></g>
+          </svg>
+        </div>
+      </div>
+
+      <div id="a2-dark-layer">
+        <div id="a2-glow" data-layout-ignore></div>
+        <div id="a2-wrap-d" class="a2-wrap" data-layout-allow-overflow>
+          <svg class="a2-svg" viewBox="0 0 120 120" fill="none">
+            <defs id="a2-defs-d"></defs>
+            <g id="a2-rib-d"></g>
+          </svg>
+        </div>
+
+        <div id="a2-panel">
+          <div id="a2-kicker"><span id="a2-kicker-bar"></span><span>02 · POLICY GATE</span></div>
+          <div id="a2-title">REVOKED</div>
+          <div id="a2-cascade">
+            <span class="a2-chip" id="a2-n0">WIKI</span>
+            <span class="a2-chip" id="a2-n1">GRAPH</span>
+            <span class="a2-chip" id="a2-n2">CACHE</span>
+            <span class="a2-chip" id="a2-n3">MEMORY</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const NS = "http://www.w3.org/2000/svg";
+      const RIBBONS = 8, SAMPLES = 38;
+      const defsW = document.getElementById("a2-defs-w"), defsD = document.getElementById("a2-defs-d");
+      const grpW = document.getElementById("a2-rib-w"), grpM = document.getElementById("a2-rib-m"), grpD = document.getElementById("a2-rib-d");
+      const pathsW = [], pathsM = [], pathsD = [], stopsW = [], stopsD = [];
+
+      function makeGrad(parent, id, spec) {
+        const lg = document.createElementNS(NS, "linearGradient");
+        lg.setAttribute("id", id); lg.setAttribute("gradientUnits", "userSpaceOnUse");
+        lg.setAttribute("x1", "0"); lg.setAttribute("y1", "16"); lg.setAttribute("x2", "0"); lg.setAttribute("y2", "104");
+        const nodes = spec.map(([off, col, op]) => {
+          const s = document.createElementNS(NS, "stop");
+          if (off !== null) s.setAttribute("offset", off);
+          s.setAttribute("stop-color", col); s.setAttribute("stop-opacity", op);
+          lg.appendChild(s); return s;
+        });
+        parent.appendChild(lg);
+        return { lg, nodes };
+      }
+
+      for (let i = 0; i < RIBBONS; i++) {
+        stopsW.push(makeGrad(defsW, "a2-wg-" + i, [["0%", "#0B1D26", "0.98"], [null, "#134E4A", "0.94"], [null, "#14B8A6", "0.48"], [null, "#0F3F3C", "1"], ["100%", "#0D9488", "0.94"]]));
+        stopsD.push(makeGrad(defsD, "a2-dg-" + i, [["0%", "#F8FAFC", "0.96"], [null, "#CCFBF1", "0.90"], [null, "#0F766E", "0.56"], [null, "#FFFFFF", "1"], ["100%", "#5EEAD4", "0.92"]]));
+        const pw = document.createElementNS(NS, "path"); pw.setAttribute("fill", "url(#a2-wg-" + i + ")"); grpW.appendChild(pw); pathsW.push(pw);
+        const pm = document.createElementNS(NS, "path"); pm.setAttribute("fill", "#0B1D26"); grpM.appendChild(pm); pathsM.push(pm);
+        const pd = document.createElementNS(NS, "path"); pd.setAttribute("fill", "url(#a2-dg-" + i + ")"); grpD.appendChild(pd); pathsD.push(pd);
+      }
+
+      function ribbonPath(pts) {
+        const n = pts.length, left = new Array(n), right = new Array(n);
+        for (let k = 0; k < n; k++) {
+          const [x, y, hw] = pts[k];
+          if (k === 0 || k === n - 1) { left[k] = [x - hw, y]; right[k] = [x + hw, y]; continue; }
+          const dx = pts[k + 1][0] - pts[k - 1][0], dy = pts[k + 1][1] - pts[k - 1][1];
+          const len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+          left[k] = [x + nx * hw, y + ny * hw]; right[k] = [x - nx * hw, y - ny * hw];
+        }
+        let d = "M" + left[0][0].toFixed(2) + " " + left[0][1].toFixed(2);
+        for (let k = 1; k < n; k++) d += " L" + left[k][0].toFixed(2) + " " + left[k][1].toFixed(2);
+        for (let k = n - 1; k >= 0; k--) d += " L" + right[k][0].toFixed(2) + " " + right[k][1].toFixed(2);
+        return d + " Z";
+      }
+
+      const state = { yTop: 16, yBot: 104, span: 32.5, shift: 16.5, tilt: 17.5, waveY: -11, baseHw: 2.75, floodMint: -0.04, floodDark: -0.18 };
+      const mintLayer = document.getElementById("a2-mint-layer");
+      const darkLayer = document.getElementById("a2-dark-layer");
+
+      function diagClip(p) {
+        const c = Math.max(-0.35, Math.min(1.48, p));
+        return `polygon(-30% 0%, ${(c * 136 - 24).toFixed(2)}% 0%, ${(c * 136).toFixed(2)}% 100%, -30% 100%)`;
+      }
+
+      function renderAll() {
+        const H = state.yBot - state.yTop;
+        for (let i = 0; i < RIBBONS; i++) {
+          const u = (i / (RIBBONS - 1)) * 2 - 1, x0 = 60 + u * state.span, yC = 60 - u * state.tilt + state.waveY;
+          const pts = new Array(SAMPLES + 1);
+          for (let s = 0; s <= SAMPLES; s++) {
+            const y = state.yTop + (s / SAMPLES) * H, d = (y - yC) / 9.5;
+            const mod = 1 - 0.52 * Math.exp(-Math.pow(d + 0.18, 2) * 1.8) + 0.24 * Math.exp(-Math.pow(d - 0.6, 2) * 1.5);
+            pts[s] = [x0 + state.shift * Math.tanh(d), y, state.baseHw * mod];
+          }
+          const dStr = ribbonPath(pts);
+          pathsW[i].setAttribute("d", dStr); pathsM[i].setAttribute("d", dStr); pathsD[i].setAttribute("d", dStr);
+          const pPre = Math.max(5, Math.min(85, ((yC - 10 - state.yTop) / H) * 100));
+          const pSh = Math.max(10, Math.min(90, ((yC - 2 - state.yTop) / H) * 100));
+          const pGl = Math.max(15, Math.min(95, ((yC + 5.5 - state.yTop) / H) * 100));
+          for (const g of [stopsW[i], stopsD[i]]) {
+            g.lg.setAttribute("y1", state.yTop.toFixed(1)); g.lg.setAttribute("y2", state.yBot.toFixed(1));
+            g.nodes[1].setAttribute("offset", pPre.toFixed(1) + "%");
+            g.nodes[2].setAttribute("offset", pSh.toFixed(1) + "%");
+            g.nodes[3].setAttribute("offset", pGl.toFixed(1) + "%");
+          }
+        }
+        mintLayer.style.clipPath = diagClip(state.floodMint);
+        darkLayer.style.clipPath = diagClip(state.floodDark);
+      }
+
+      gsap.set(["#a2-wrap-w", "#a2-wrap-m", "#a2-wrap-d"], { x: 0, y: 0, scale: 1.44 });
+      gsap.set("#a2-panel", { opacity: 0, x: 48 });
+      gsap.set(["#a2-n0", "#a2-n1", "#a2-n2", "#a2-n3"], { opacity: 1, y: 0, filter: "blur(0px)" });
+      gsap.set("#a2-glow", { opacity: 0, x: 0, y: 0 });
+      renderAll();
+
+      const tl = gsap.timeline({ paused: true });
+
+      // Pure Signal Mint diagonal Color Flood straight into Abyssal Waterway dark room
+      tl.to(state, { floodMint: 1.35, duration: 0.46, ease: "power2.inOut", onUpdate: renderAll }, 0.02);
+      tl.to(state, { floodDark: 1.35, duration: 0.52, ease: "power2.inOut", onUpdate: renderAll }, 0.10);
+      tl.fromTo("#a2-glow", { opacity: 0 }, { opacity: 1, duration: 0.60, ease: "power2.out" }, 0.26);
+
+      tl.fromTo(["#a2-wrap-w", "#a2-wrap-m", "#a2-wrap-d"], { x: 0, scale: 1.44 }, { x: -420, scale: 0.84, duration: 0.82, ease: "expo.out" }, 0.06);
+      tl.to(state, { yTop: 22, yBot: 98, span: 31, shift: 10.5, tilt: 14.5, waveY: 4, baseHw: 2.38, duration: 0.84, ease: "expo.out", onUpdate: renderAll }, 0.10);
+
+      tl.fromTo("#a2-panel", { opacity: 0, x: 48 }, { opacity: 1, x: 0, duration: 0.36, ease: "power4.out", immediateRender: false }, 0.42);
+
+      // Clean staggered purge: derived views dissolve cleanly away after full readable hold
+      for (let r = 0; r < 4; r++) {
+        const t0 = 1.66 + r * 0.12;
+        tl.fromTo("#a2-n" + r, { opacity: 1, y: 0, filter: "blur(0px)" }, { opacity: 0, y: 12, filter: "blur(6px)", duration: 0.22, ease: "power2.in", immediateRender: false }, t0);
+      }
+
+      // 2.50 - 3.16s: Clean exit; ribbons and glow glide back dead-center (x=0, scale=0.78) for Act 3
+      tl.fromTo("#a2-panel", { x: 0, opacity: 1, filter: "blur(0px)" }, { x: 80, opacity: 0, filter: "blur(8px)", duration: 0.26, ease: "power3.in", immediateRender: false }, 2.50);
+      tl.fromTo("#a2-wrap-d", { x: -420, scale: 0.84 }, { x: 0, scale: 0.78, duration: 0.64, ease: "power2.inOut", immediateRender: false }, 2.52);
+      tl.fromTo("#a2-glow", { x: 0, y: 0 }, { x: 440, y: 40, duration: 0.64, ease: "power2.inOut", immediateRender: false }, 2.52);
+      tl.to(state, { shift: 11.5, tilt: 16.0, waveY: -4, duration: 0.64, ease: "power2.inOut", onUpdate: renderAll }, 2.52);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["act2-policy"] = tl;
+    })();
+  </script>
+</template>

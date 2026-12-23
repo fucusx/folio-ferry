@@ -1,0 +1,25 @@
+base McpAccessSurface
+base McpAccessToggle
+fault McpAccessSurface eager-registration AdvertisedOnlyEligible
+fault McpAccessSurface skip-validation CurrentCallPolicy
+fault McpAccessSurface wrong-read-view CurrentCallPolicy
+fault McpAccessToggle cached-list CurrentCallPolicy
+fault McpAccessToggle ignore-owner CurrentCallPolicy
+fault McpAccessToggle wrong-write-meta ObservationBundle
+fault McpAccessToggle list-read-disabled AdvertisedOnlyEligible
+fault McpAccessToggle stale-mcp-read CurrentCallPolicy
+fault McpAccessSurface divergent-read ReadsUseSharedProjection
+reach McpAccessSurface NoAllNineAdvertised
+reach McpAccessSurface NoCallWithoutList
+reach McpAccessSurface NoInvalidArgumentDenial
+reach McpAccessSurface NoAdminDenial
+reach McpAccessSurface NoStagedObserveDenial
+reach McpAccessToggle NoAuthorizedObserve
+reach McpAccessToggle NoStaleListDenial
+reach McpAccessToggle NoWrongOwnerDenial
+reach McpAccessToggle NoReadOffList
+reach McpAccessToggle NoReadOffInFlightDenial
+reach McpAccessToggle NoEmergencyReadInFlightDenial
+reach McpAccessToggle NoOnlyGraphDisabled
+reach McpAccessToggle NoOtherReadDuringGraphOff
+reach McpAccessSurface NoSharedPublishedPayload

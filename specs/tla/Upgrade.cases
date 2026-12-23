@@ -1,0 +1,10 @@
+base Upgrade
+fault Upgrade downgrade VersionSafeWriter
+fault Upgrade old-commit OldLeasesCannotCommit
+fault Upgrade reuse-tag ReservedTagsNeverReused
+fault Upgrade unverified-readers VersionSafeWriter
+fault Upgrade early-cleanup CleanUpAfterDrain
+fault Upgrade lost-writes RollbackDoesNotDropWrites
+reach Upgrade NoSafeRollback
+reach Upgrade NoNewWorkerCommit
+reach Upgrade NoLegacyRetirement

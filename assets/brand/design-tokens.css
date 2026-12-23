@@ -1,0 +1,29 @@
+/* folio-ferry Design Tokens v2.0 — Verdigris Waterway (SOURCE -> POLICY -> VIEW) */
+
+:root {
+  --ff-font-display: "Outfit", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif;
+  --ff-font-body: "Inter", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif;
+  --ff-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* White Gallery (Light Default) */
+  --ff-ground: #FFFFFF;
+  --ff-surface: #F4F8F7;
+  --ff-border: #D7E6E3;
+  --ff-ink: #0B1D26;
+  --ff-ink-muted: #47626E;
+  --ff-accent: #0D9488;
+  --ff-accent-deep: #115E59;
+  --ff-revoke: #E11D48;
+}
+
+[data-theme="dark"] {
+  /* Abyssal Waterway (Dark Runtime) */
+  --ff-ground: #0B1D26;
+  --ff-surface: #102834;
+  --ff-border: #1F3F4F;
+  --ff-ink: #F8FAFC;
+  --ff-ink-muted: #94B4C1;
+  --ff-accent: #5EEAD4;
+  --ff-accent-deep: #0F766E;
+  --ff-revoke: #FB7185;
+}

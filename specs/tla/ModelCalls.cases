@@ -1,0 +1,34 @@
+base ModelCalls
+base ModelCallsDense
+base ModelCallsSparse
+base ModelCallsRerank
+base ModelCallsGenerate
+base ModelCallsRetry
+base ModelCallsAgreement
+base ModelCallsBudget
+base ModelCallsLifecycle
+base ModelCallsReads
+fault ModelCallsLifecycle enable-without-probe EnabledByCurrentProbe
+fault ModelCallsLifecycle consume-stale-model AuthorizedConsume
+fault ModelCalls dispatch-stale-grants AuthorizedDispatch
+fault ModelCallsBudget skip-budget ReservedBudget
+fault ModelCallsDense positional-result LedgerAndMapping
+fault ModelCallsGenerate skip-result-validation AuthorizedConsume
+fault ModelCallsAgreement consume-wrong-attempt AuthorizedConsume
+fault ModelCallsRetry retry-unknown KnownRetryBoundary
+fault ModelCallsReads usable-cross-library UsableModelReads
+fault ModelCallsReads usable-stale-allowlist UsableModelReads
+fault ModelCallsReads usable-internal-profile UsableModelReads
+fault ModelCallsReads list-models-kb-manage ModelAdminReads
+fault ModelCallsReads list-models-ignore-enabled ModelAdminReads
+reach ModelCalls NoMappedCall
+reach ModelCalls NoExpiredAttempt
+reach ModelCallsRerank NoReorderConsumed
+reach ModelCallsAgreement NoAgreedRetry
+reach ModelCallsRetry NoReconciledRetry
+reach ModelCallsAgreement NoLateReplyWithNewAttempt
+reach ModelCallsReads NoLibraryScopedUsableList
+reach ModelCallsReads NoUsableBothLibraries
+reach ModelCallsReads NoUsableRevocation
+reach ModelCallsReads NoDisabledAdminList
+reach ModelCalls NoListedWithoutDispatch

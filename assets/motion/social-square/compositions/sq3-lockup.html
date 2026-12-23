@@ -1,0 +1,211 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-dark-ground, #0B1D26);
+      font-family: "Outfit", sans-serif;
+    }
+
+    #s3-stage {
+      position: absolute;
+      inset: 0;
+    }
+
+    #s3-glow {
+      position: absolute;
+      left: 40px;
+      top: -105px;
+      width: 1000px;
+      height: 1000px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(94, 234, 212, 0.14) 0%, rgba(11, 29, 38, 0) 68%);
+      pointer-events: none;
+    }
+
+    /* Exact pixel match to end of sq2-policy: center (540, 365), size 420x420 */
+    #s3-mark-wrap {
+      position: absolute;
+      left: 330px;
+      top: 155px;
+      width: 420px;
+      height: 420px;
+    }
+
+    #s3-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #s3-rule {
+      position: absolute;
+      left: 470px;
+      top: 604px;
+      width: 140px;
+      height: 3px;
+      background: var(--color-accent-light, #5EEAD4);
+      transform-origin: center center;
+    }
+
+    #s3-word-mask {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 632px;
+      height: 124px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+    }
+
+    #s3-wordmark {
+      font-family: "Outfit", sans-serif;
+      font-size: 98px;
+      font-weight: 600;
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      color: var(--color-dark-ink, #F8FAFC);
+      white-space: nowrap;
+    }
+
+    #s3-wordmark .s3-hyph {
+      color: var(--color-accent-light, #5EEAD4);
+    }
+
+    #s3-slogan {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 774px;
+      text-align: center;
+      font-family: "Outfit", sans-serif;
+      font-size: 36px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: #94B4C1;
+      white-space: nowrap;
+    }
+
+    #s3-axis {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 864px;
+      text-align: center;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      color: var(--color-accent-light, #5EEAD4);
+      white-space: nowrap;
+    }
+  </style>
+
+  <div id="root" data-composition-id="sq3-lockup" data-width="1080" data-height="1080">
+    <div id="s3-stage" class="clip" data-start="0" data-duration="3.0" data-hold>
+      <div id="s3-glow" data-layout-ignore></div>
+
+      <div id="s3-mark-wrap">
+        <svg id="s3-svg" viewBox="0 0 120 120" fill="none">
+          <defs id="s3-defs"></defs>
+          <g id="s3-ribbons"></g>
+        </svg>
+      </div>
+
+      <div id="s3-rule"></div>
+
+      <div id="s3-word-mask" data-layout-allow-overflow>
+        <div id="s3-wordmark">folio<span class="s3-hyph">-</span>ferry</div>
+      </div>
+
+      <div id="s3-slogan" data-var-text="slogan-en">Proven by source. Stopped on revoke.</div>
+      <div id="s3-axis">SOURCE · POLICY · VIEW</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const NS = "http://www.w3.org/2000/svg";
+      const RIBBONS = 8, Y_TOP = 22, Y_BOT = 98, HEIGHT = Y_BOT - Y_TOP, SAMPLES = 40;
+      const defsEl = document.getElementById("s3-defs"), groupEl = document.getElementById("s3-ribbons");
+      const stopSets = [];
+
+      function ribbonPath(pts) {
+        const n = pts.length, left = new Array(n), right = new Array(n);
+        for (let k = 0; k < n; k++) {
+          const [x, y, hw] = pts[k];
+          if (k === 0 || k === n - 1) { left[k] = [x - hw, y]; right[k] = [x + hw, y]; continue; }
+          const dx = pts[k + 1][0] - pts[k - 1][0], dy = pts[k + 1][1] - pts[k - 1][1];
+          const len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+          left[k] = [x + nx * hw, y + ny * hw]; right[k] = [x - nx * hw, y - ny * hw];
+        }
+        let d = "M" + left[0][0].toFixed(2) + " " + left[0][1].toFixed(2);
+        for (let k = 1; k < n; k++) d += " L" + left[k][0].toFixed(2) + " " + left[k][1].toFixed(2);
+        for (let k = n - 1; k >= 0; k--) d += " L" + right[k][0].toFixed(2) + " " + right[k][1].toFixed(2);
+        return d + " Z";
+      }
+
+      for (let i = 0; i < RIBBONS; i++) {
+        const u = (i / (RIBBONS - 1)) * 2 - 1, x0 = 60 + u * 31.0, yC = 60 - u * 13.5;
+        const lg = document.createElementNS(NS, "linearGradient");
+        lg.setAttribute("id", "s3-rg-" + i); lg.setAttribute("gradientUnits", "userSpaceOnUse");
+        lg.setAttribute("x1", "0"); lg.setAttribute("y1", String(Y_TOP)); lg.setAttribute("x2", "0"); lg.setAttribute("y2", String(Y_BOT));
+        const s0 = document.createElementNS(NS, "stop"); s0.setAttribute("offset", "0%"); s0.setAttribute("stop-color", "#F8FAFC"); s0.setAttribute("stop-opacity", "0.96");
+        const s1 = document.createElementNS(NS, "stop"); s1.setAttribute("stop-color", "#CCFBF1"); s1.setAttribute("stop-opacity", "0.90");
+        const s2 = document.createElementNS(NS, "stop"); s2.setAttribute("stop-color", "#0F766E"); s2.setAttribute("stop-opacity", "0.56");
+        const s3 = document.createElementNS(NS, "stop"); s3.setAttribute("stop-color", "#FFFFFF"); s3.setAttribute("stop-opacity", "1");
+        const s4 = document.createElementNS(NS, "stop"); s4.setAttribute("offset", "100%"); s4.setAttribute("stop-color", "#5EEAD4"); s4.setAttribute("stop-opacity", "0.92");
+        lg.append(s0, s1, s2, s3, s4);
+        defsEl.appendChild(lg);
+        stopSets.push({ yC, stops: [s1, s2, s3] });
+
+        const pts = new Array(SAMPLES + 1);
+        for (let s = 0; s <= SAMPLES; s++) {
+          const y = Y_TOP + (s / SAMPLES) * HEIGHT, d = (y - yC) / 9.5;
+          const mod = 1 - 0.52 * Math.exp(-Math.pow(d + 0.18, 2) * 1.8) + 0.24 * Math.exp(-Math.pow(d - 0.6, 2) * 1.5);
+          pts[s] = [x0 + 5.4 * Math.tanh(d), y, 2.38 * mod];
+        }
+        const p = document.createElementNS(NS, "path"); p.setAttribute("d", ribbonPath(pts)); p.setAttribute("fill", "url(#s3-rg-" + i + ")");
+        groupEl.appendChild(p);
+      }
+
+      const sheen = { offset: 0 };
+      function updateSheen() {
+        for (let i = 0; i < RIBBONS; i++) {
+          const { yC, stops } = stopSets[i], sh = yC + sheen.offset;
+          stops[0].setAttribute("offset", Math.max(5, Math.min(85, ((sh - 10 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+          stops[1].setAttribute("offset", Math.max(10, Math.min(90, ((sh - 2 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+          stops[2].setAttribute("offset", Math.max(15, Math.min(95, ((sh + 5.5 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+        }
+      }
+      updateSheen();
+
+      const vars = window.__hyperframes && window.__hyperframes.getVariables ? window.__hyperframes.getVariables() : {};
+      const brandName = vars["brand-name"] || "folio-ferry";
+      const wm = document.getElementById("s3-wordmark");
+      if (brandName.includes("-")) {
+        const parts = brandName.split("-");
+        wm.textContent = "";
+        parts.forEach((part, idx) => {
+          if (idx > 0) { const sp = document.createElement("span"); sp.className = "s3-hyph"; sp.textContent = "-"; wm.appendChild(sp); }
+          wm.appendChild(document.createTextNode(part));
+        });
+      } else {
+        wm.textContent = brandName;
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo(sheen, { offset: -5.0 }, { offset: 0, duration: 0.68, ease: "expo.out", onUpdate: updateSheen }, 0.02);
+      tl.fromTo("#s3-rule", { scaleX: 0, opacity: 0 }, { scaleX: 1, opacity: 1, duration: 0.34, ease: "expo.out" }, 0.08);
+      tl.fromTo("#s3-wordmark", { y: 112, opacity: 0 }, { y: 0, opacity: 1, duration: 0.52, ease: "power4.out" }, 0.14);
+      tl.fromTo("#s3-slogan", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.36, ease: "power3.out" }, 0.46);
+      tl.fromTo("#s3-axis", { opacity: 0 }, { opacity: 1, duration: 0.30, ease: "power2.out" }, 0.74);
+      tl.to("#s3-glow", { opacity: 0.90, duration: 1.9, ease: "none" }, 1.05);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["sq3-lockup"] = tl;
+    })();
+  </script>
+</template>

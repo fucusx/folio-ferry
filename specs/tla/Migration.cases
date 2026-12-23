@@ -1,0 +1,32 @@
+# Active model scenarios and single-guard negative controls.
+base Migration
+base MigrationControl
+base MigrationRepair
+base MigrationReindex
+base MigrationBadReindex
+base MigrationRecompute
+base MigrationRebuildPreview
+fault Migration log-hole ContinuousReplay
+fault Migration obsolete-proof AppliedCurrentProof
+fault Migration torn-cutover DurableActivation
+fault MigrationControl stale-lease ActivationHasCurrentLease
+fault MigrationControl stale-cas CASControls
+fault MigrationRepair repair-scope RepairOnlySelected
+fault MigrationRepair expired-ticket RepairUsesFreshTicket
+fault MigrationRebuildPreview stale-rebuild-preview RebuildMatchesPreview
+fault MigrationReindex same-index ActivatedIndependentLayout
+reach Migration NoOnlineCutover
+reach Migration NoWithdrawalReplay
+reach Migration NoRecoveredCutover
+reach MigrationControl NoResumedCutover
+reach MigrationControl NoReplacementFence
+reach MigrationRepair NoRetriedItem
+reach MigrationRepair NoRecomputedItem
+reach MigrationRepair NoReconciledItem
+reach MigrationRepair NoUnprovenRepairFailure
+reach MigrationRepair NoRepairedCutover
+reach MigrationRepair NoCancelledRepair
+reach MigrationReindex NoReindexCutover
+reach MigrationBadReindex NoBadReindexFailure
+reach MigrationRecompute NoRecomputeCutover
+reach MigrationRebuildPreview NoRebuildRepreview

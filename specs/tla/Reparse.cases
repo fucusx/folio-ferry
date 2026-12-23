@@ -1,0 +1,22 @@
+base Reparse
+fault Reparse plaintext-fallback CandidateFromExactOriginal
+fault Reparse stale-reparse ReviewedDraftOnly
+reach Reparse NoDraftedCandidate
+reach Reparse NoMissingOriginalFailure
+reach Reparse NoCandidateDetail
+reach Reparse NoSkippedCandidate
+base ReparseQueries
+fault ReparseQueries reparse-wrong-order ReparseListDelivery
+fault ReparseQueries reparse-incomplete-proof ReparseListDelivery
+fault ReparseQueries reparse-expired-body ReparseDetailDelivery
+fault ReparseQueries reparse-stale-cursor ReparseListDelivery
+fault ReparseQueries reparse-summary-body ReparseListDelivery
+reach ReparseQueries NoOrderedCandidatePage
+reach ReparseQueries NoCandidateNextPage
+reach ReparseQueries NoRevokedPeerRefresh
+reach ReparseQueries NoExpiredCandidateCursor
+reach ReparseQueries NoCandidateScopeChange
+reach ReparseQueries NoFilteredCandidatePage
+reach ReparseQueries NoExpiredCandidateDetail
+reach ReparseQueries NoDeliveredCandidateDetail
+reach ReparseQueries NoRevokedCandidateDetail

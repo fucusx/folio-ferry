@@ -1,0 +1,178 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-dark-ground, #0B1D26);
+      font-family: "Outfit", sans-serif;
+    }
+
+    #a3-stage {
+      position: absolute;
+      inset: 0;
+    }
+
+    #a3-glow {
+      position: absolute;
+      left: 360px;
+      top: -60px;
+      width: 1200px;
+      height: 1200px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(94, 234, 212, 0.16) 0%, rgba(11, 29, 38, 0) 68%);
+      pointer-events: none;
+    }
+
+    #a3-wrap {
+      position: absolute;
+      left: 540px;
+      top: 120px;
+      width: 840px;
+      height: 840px;
+      z-index: 2;
+    }
+
+    #a3-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    #a3-left {
+      position: absolute;
+      left: 132px;
+      top: 448px;
+      z-index: 4;
+    }
+
+    #a3-right {
+      position: absolute;
+      right: 132px;
+      top: 448px;
+      text-align: right;
+      z-index: 4;
+    }
+
+    .a3-kicker {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      color: var(--color-accent-light, #5EEAD4);
+    }
+
+    .a3-head {
+      margin-top: 10px;
+      font-family: "Outfit", sans-serif;
+      font-size: 72px;
+      font-weight: 600;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      color: var(--color-dark-ink, #F8FAFC);
+    }
+  </style>
+
+  <div id="root" data-composition-id="act3-view" data-width="1920" data-height="1080">
+    <div id="a3-stage" class="clip" data-start="0" data-duration="2.8">
+      <div id="a3-glow" data-layout-ignore></div>
+
+      <div id="a3-wrap" data-layout-allow-overflow>
+        <svg id="a3-svg" viewBox="0 0 120 120" fill="none">
+          <defs id="a3-defs"></defs>
+          <g id="a3-ribbons"></g>
+        </svg>
+      </div>
+
+      <div id="a3-left">
+        <div class="a3-kicker">03 · VIEW</div>
+        <div class="a3-head">AUTHORIZED</div>
+      </div>
+
+      <div id="a3-right">
+        <div class="a3-kicker">BITEMPORAL</div>
+        <div class="a3-head">TRUE FORGET</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const NS = "http://www.w3.org/2000/svg";
+      const RIBBONS = 8, Y_TOP = 22, Y_BOT = 98, HEIGHT = Y_BOT - Y_TOP, SAMPLES = 40;
+      const defsEl = document.getElementById("a3-defs"), groupEl = document.getElementById("a3-ribbons");
+      const pathEls = [], stopSets = [];
+
+      for (let i = 0; i < RIBBONS; i++) {
+        const lg = document.createElementNS(NS, "linearGradient");
+        lg.setAttribute("id", "a3-rg-" + i); lg.setAttribute("gradientUnits", "userSpaceOnUse");
+        lg.setAttribute("x1", "0"); lg.setAttribute("y1", String(Y_TOP)); lg.setAttribute("x2", "0"); lg.setAttribute("y2", String(Y_BOT));
+        const s0 = document.createElementNS(NS, "stop"); s0.setAttribute("offset", "0%"); s0.setAttribute("stop-color", "#F8FAFC"); s0.setAttribute("stop-opacity", "0.96");
+        const s1 = document.createElementNS(NS, "stop"); s1.setAttribute("stop-color", "#CCFBF1"); s1.setAttribute("stop-opacity", "0.90");
+        const s2 = document.createElementNS(NS, "stop"); s2.setAttribute("stop-color", "#0F766E"); s2.setAttribute("stop-opacity", "0.56");
+        const s3 = document.createElementNS(NS, "stop"); s3.setAttribute("stop-color", "#FFFFFF"); s3.setAttribute("stop-opacity", "1");
+        const s4 = document.createElementNS(NS, "stop"); s4.setAttribute("offset", "100%"); s4.setAttribute("stop-color", "#5EEAD4"); s4.setAttribute("stop-opacity", "0.92");
+        lg.append(s0, s1, s2, s3, s4);
+        defsEl.appendChild(lg);
+        stopSets.push([s1, s2, s3]);
+        const p = document.createElementNS(NS, "path"); p.setAttribute("fill", "url(#a3-rg-" + i + ")"); groupEl.appendChild(p); pathEls.push(p);
+      }
+
+      function ribbonPath(pts) {
+        const n = pts.length, left = new Array(n), right = new Array(n);
+        for (let k = 0; k < n; k++) {
+          const [x, y, hw] = pts[k];
+          if (k === 0 || k === n - 1) { left[k] = [x - hw, y]; right[k] = [x + hw, y]; continue; }
+          const dx = pts[k + 1][0] - pts[k - 1][0], dy = pts[k + 1][1] - pts[k - 1][1];
+          const len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+          left[k] = [x + nx * hw, y + ny * hw]; right[k] = [x - nx * hw, y - ny * hw];
+        }
+        let d = "M" + left[0][0].toFixed(2) + " " + left[0][1].toFixed(2);
+        for (let k = 1; k < n; k++) d += " L" + left[k][0].toFixed(2) + " " + left[k][1].toFixed(2);
+        for (let k = n - 1; k >= 0; k--) d += " L" + right[k][0].toFixed(2) + " " + right[k][1].toFixed(2);
+        return d + " Z";
+      }
+
+      const state = { span: 31, shift: 11.5, tilt: 16.0, waveY: -4, baseHw: 2.38 };
+      function renderRibbons() {
+        for (let i = 0; i < RIBBONS; i++) {
+          const u = (i / (RIBBONS - 1)) * 2 - 1, x0 = 60 + u * state.span, yC = 60 - u * state.tilt + state.waveY;
+          const pts = new Array(SAMPLES + 1);
+          for (let s = 0; s <= SAMPLES; s++) {
+            const y = Y_TOP + (s / SAMPLES) * HEIGHT, d = (y - yC) / 9.5;
+            const mod = 1 - 0.52 * Math.exp(-Math.pow(d + 0.18, 2) * 1.8) + 0.24 * Math.exp(-Math.pow(d - 0.6, 2) * 1.5);
+            pts[s] = [x0 + state.shift * Math.tanh(d), y, state.baseHw * mod];
+          }
+          pathEls[i].setAttribute("d", ribbonPath(pts));
+          const [s1, s2, s3] = stopSets[i];
+          s1.setAttribute("offset", Math.max(5, Math.min(85, ((yC - 10 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+          s2.setAttribute("offset", Math.max(10, Math.min(90, ((yC - 2 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+          s3.setAttribute("offset", Math.max(15, Math.min(95, ((yC + 5.5 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+        }
+      }
+
+      gsap.set("#a3-wrap", { x: 0, y: 0, scale: 0.78 });
+      gsap.set("#a3-left", { opacity: 0, x: -40 });
+      gsap.set("#a3-right", { opacity: 0, x: 40 });
+      renderRibbons();
+
+      const tl = gsap.timeline({ paused: true });
+
+      // Sleek reverse-tilt Op-Art page turn (+16 -> -14 -> +13.5 canonical)
+      tl.to(state, { shift: 10.6, tilt: -14.0, waveY: 7.0, duration: 1.25, ease: "power2.inOut", onUpdate: renderRibbons }, 0.06);
+      tl.to(state, { span: 31, shift: 5.4, tilt: 13.5, waveY: 0, baseHw: 2.38, duration: 1.38, ease: "expo.out", onUpdate: renderRibbons }, 1.34);
+
+      // Minimal 2-word flankers land fast and hold 1.65s cleanly
+      tl.fromTo("#a3-left", { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.36, ease: "power4.out", immediateRender: false }, 0.12);
+      tl.fromTo("#a3-right", { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.36, ease: "power4.out", immediateRender: false }, 0.22);
+      tl.fromTo(["#a3-left", "#a3-right"], { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: 0.24, ease: "power2.in", immediateRender: false }, 1.84);
+
+      // 1.88 - 2.78s: Glide cleanly to EXACT act4-lockup mark slot: center (480, 500), size 310px
+      tl.fromTo("#a3-wrap", { x: 0, y: 0, scale: 0.78 }, { x: -480, y: -40, scale: 310 / 840, duration: 0.88, ease: "expo.out", immediateRender: false }, 1.88);
+      tl.fromTo("#a3-glow", { x: 0, y: 0, opacity: 1 }, { x: -260, y: -40, opacity: 0.78, duration: 0.88, ease: "expo.out", immediateRender: false }, 1.88);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["act3-view"] = tl;
+    })();
+  </script>
+</template>

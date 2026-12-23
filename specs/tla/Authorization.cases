@@ -1,0 +1,26 @@
+base AuthorizationLocal
+base AuthorizationGroup
+base AuthorizationChecks
+fault AuthorizationGroup unconditional-batch AtomicConditionalBatch
+fault AuthorizationLocal marker-only VerifiedReconciliation
+fault AuthorizationLocal stale-writer FreshReopen
+fault AuthorizationLocal stale-seal FreshReopen
+fault AuthorizationGroup stale-epoch AuthorizedDelivery
+fault AuthorizationChecks wrong-context AuthorizedDelivery
+fault AuthorizationChecks wrong-payload AuthorizedDelivery
+fault AuthorizationChecks incomplete-closure AuthorizedDelivery
+fault AuthorizationChecks unknown-proof AuthorizedDelivery
+fault AuthorizationChecks mixed-snapshot AuthorizedDelivery
+fault AuthorizationChecks stale-head AuthorizedDelivery
+reach AuthorizationLocal NoDirectRead
+reach AuthorizationLocal NoIndependentRead
+reach AuthorizationLocal NoRetryOldMarker
+reach AuthorizationGroup NoRecoveredGroupRead
+reach AuthorizationGroup NoStaleRefusalAfterReopen
+reach AuthorizationGroup NoRevokedReadRefusal
+reach AuthorizationChecks NoModelDispatch
+reach AuthorizationChecks NoArtifactCommit
+reach AuthorizationChecks NoMixedSourceRead
+reach AuthorizationChecks NoParentListRefusal
+reach AuthorizationChecks NoNarrowRead
+reach AuthorizationChecks NoExpiredDelegateRefusal

@@ -1,0 +1,49 @@
+base MemoryRecall
+base MemoryRecallBinding
+base MemoryRecallGuard
+fault MemoryRecall read-default-key AdmissionContract
+fault MemoryRecall ignore-hot-limit AdmissionContract
+fault MemoryRecall ignore-explicit-top-k AdmissionContract
+fault MemoryRecall accept-above-limit AdmissionContract
+fault MemoryRecall skip-owner ProbeContract
+fault MemoryRecall skip-profile ProbeContract
+fault MemoryRecall scan-legacy ProbeContract
+fault MemoryRecall ignore-known-at RankingContract
+fault MemoryRecall ignore-valid-at RankingContract
+fault MemoryRecall skip-fact-version RankingContract
+fault MemoryRecall include-pending RankingContract
+fault MemoryRecall rank-before-filter RankingContract
+fault MemoryRecallBinding unproven-as-empty AdmissionContract
+fault MemoryRecallBinding scan-without-binding AdmissionContract
+fault MemoryRecallBinding release-rebound ReleaseContract
+fault MemoryRecallGuard release-forgotten ReleaseContract
+fault MemoryRecallGuard release-revoked-source ReleaseContract
+fault MemoryRecallGuard release-revoked-grant ReleaseContract
+fault MemoryRecallGuard release-stale ReleaseContract
+fault MemoryRecallGuard release-expired ReleaseContract
+fault MemoryRecallGuard release-disabled-memory ReleaseContract
+reach MemoryRecall NoHistoricalRanking
+reach MemoryRecall NoCorrectedRanking
+reach MemoryRecall NoExclusiveValidEnd
+reach MemoryRecall NoHotReuse
+reach MemoryRecall NoInFlightHotReuse
+reach MemoryRecall NoExplicitSmallTopK
+reach MemoryRecall NoAboveHotLimit
+reach MemoryRecall NoAuthorizedEmpty
+reach MemoryRecall NoLegacyOnlyEmpty
+reach MemoryRecallBinding NoUnprovenError
+reach MemoryRecallBinding NoIncompatibleError
+reach MemoryRecallBinding NoUnavailableError
+reach MemoryRecallBinding NoDisabledVectorError
+reach MemoryRecallBinding NoBindingLossAfterCapture
+reach MemoryRecallBinding NoFreshRebind
+reach MemoryRecallBinding NoRebindGuard
+reach MemoryRecallGuard NoHistoricalForgetGuard
+reach MemoryRecallGuard NoFreshForgottenHistory
+reach MemoryRecallGuard NoRevokedSourceGuard
+reach MemoryRecallGuard NoRevokedAddedSourceGuard
+reach MemoryRecallGuard NoIndependentSourceSurvives
+reach MemoryRecallGuard NoRevokedGrantGuard
+reach MemoryRecallGuard NoReviewGuard
+reach MemoryRecallGuard NoRetentionGuard
+reach MemoryRecallGuard NoDisableGuard

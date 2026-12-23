@@ -1,0 +1,175 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-white-ground, #FFFFFF);
+      font-family: "Outfit", sans-serif;
+    }
+
+    #a1-stage {
+      position: absolute;
+      inset: 0;
+    }
+
+    #a1-copy {
+      position: absolute;
+      left: 164px;
+      top: 374px;
+      width: 680px;
+    }
+
+    #a1-kicker {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      color: var(--color-accent-dark, #0D9488);
+    }
+
+    #a1-kicker-bar {
+      width: 6px;
+      height: 26px;
+      background: var(--color-accent-dark, #0D9488);
+    }
+
+    #a1-headline {
+      margin-top: 22px;
+      font-family: "Outfit", sans-serif;
+      font-size: 132px;
+      font-weight: 600;
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+      color: var(--color-white-ink, #0B1D26);
+    }
+
+    #a1-rule {
+      width: 120px;
+      height: 4px;
+      margin-top: 28px;
+      background: var(--color-accent-dark, #0D9488);
+      transform-origin: left center;
+    }
+
+    #a1-sub {
+      margin-top: 24px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 30px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      color: #47626E;
+    }
+
+    #a1-canvas-wrap {
+      position: absolute;
+      left: 940px;
+      top: 120px;
+      width: 840px;
+      height: 840px;
+    }
+
+    #a1-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+  </style>
+
+  <div id="root" data-composition-id="act1-source" data-width="1920" data-height="1080">
+    <div id="a1-stage" class="clip" data-start="0" data-duration="3.0">
+      <div id="a1-copy">
+        <div id="a1-kicker"><span id="a1-kicker-bar"></span><span>01 · SOURCE</span></div>
+        <div id="a1-headline">PROVEN</div>
+        <div id="a1-rule"></div>
+        <div id="a1-sub">IMMUTABLE REVISION</div>
+      </div>
+
+      <div id="a1-canvas-wrap" data-layout-allow-overflow>
+        <svg id="a1-svg" viewBox="0 0 120 120" fill="none">
+          <defs id="a1-defs"></defs>
+          <g id="a1-ribbons"></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const NS = "http://www.w3.org/2000/svg";
+      const RIBBONS = 8, Y_TOP = 16, Y_BOT = 104, HEIGHT = Y_BOT - Y_TOP, SAMPLES = 38;
+      const defsEl = document.getElementById("a1-defs"), groupEl = document.getElementById("a1-ribbons");
+      const pathEls = [], stopSets = [];
+
+      for (let i = 0; i < RIBBONS; i++) {
+        const lg = document.createElementNS(NS, "linearGradient");
+        lg.setAttribute("id", "a1-rg-" + i); lg.setAttribute("gradientUnits", "userSpaceOnUse");
+        lg.setAttribute("x1", "0"); lg.setAttribute("y1", String(Y_TOP)); lg.setAttribute("x2", "0"); lg.setAttribute("y2", String(Y_BOT));
+        const s0 = document.createElementNS(NS, "stop"); s0.setAttribute("offset", "0%"); s0.setAttribute("stop-color", "#0B1D26"); s0.setAttribute("stop-opacity", "0.98");
+        const s1 = document.createElementNS(NS, "stop"); s1.setAttribute("stop-color", "#134E4A"); s1.setAttribute("stop-opacity", "0.94");
+        const s2 = document.createElementNS(NS, "stop"); s2.setAttribute("stop-color", "#14B8A6"); s2.setAttribute("stop-opacity", "0.48");
+        const s3 = document.createElementNS(NS, "stop"); s3.setAttribute("stop-color", "#0F3F3C"); s3.setAttribute("stop-opacity", "1");
+        const s4 = document.createElementNS(NS, "stop"); s4.setAttribute("offset", "100%"); s4.setAttribute("stop-color", "#0D9488"); s4.setAttribute("stop-opacity", "0.94");
+        lg.append(s0, s1, s2, s3, s4);
+        defsEl.appendChild(lg);
+        stopSets.push([s1, s2, s3, s4]);
+        const p = document.createElementNS(NS, "path"); p.setAttribute("fill", "url(#a1-rg-" + i + ")"); groupEl.appendChild(p); pathEls.push(p);
+      }
+
+      function ribbonPath(pts) {
+        const n = pts.length, left = new Array(n), right = new Array(n);
+        for (let k = 0; k < n; k++) {
+          const [x, y, hw] = pts[k];
+          if (k === 0 || k === n - 1) { left[k] = [x - hw, y]; right[k] = [x + hw, y]; continue; }
+          const dx = pts[k + 1][0] - pts[k - 1][0], dy = pts[k + 1][1] - pts[k - 1][1];
+          const len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+          left[k] = [x + nx * hw, y + ny * hw]; right[k] = [x - nx * hw, y - ny * hw];
+        }
+        let d = "M" + left[0][0].toFixed(2) + " " + left[0][1].toFixed(2);
+        for (let k = 1; k < n; k++) d += " L" + left[k][0].toFixed(2) + " " + left[k][1].toFixed(2);
+        for (let k = n - 1; k >= 0; k--) d += " L" + right[k][0].toFixed(2) + " " + right[k][1].toFixed(2);
+        return d + " Z";
+      }
+
+      const state = { span: 29, shift: 2.2, tilt: 12, waveY: 16, foldMod: 0.34, baseHw: 2.42, tailOp: 0.35 };
+      function renderRibbons() {
+        for (let i = 0; i < RIBBONS; i++) {
+          const u = (i / (RIBBONS - 1)) * 2 - 1, x0 = 60 + u * state.span, yC = 60 - u * state.tilt + state.waveY;
+          const pts = new Array(SAMPLES + 1);
+          for (let s = 0; s <= SAMPLES; s++) {
+            const y = Y_TOP + (s / SAMPLES) * HEIGHT, d = (y - yC) / 9.6;
+            const mod = 1 - state.foldMod * Math.exp(-Math.pow(d + 0.18, 2) * 1.8) + state.foldMod * 0.45 * Math.exp(-Math.pow(d - 0.6, 2) * 1.5);
+            pts[s] = [x0 + state.shift * Math.tanh(d), y, state.baseHw * mod];
+          }
+          pathEls[i].setAttribute("d", ribbonPath(pts));
+          const [s1, s2, s3, s4] = stopSets[i];
+          s1.setAttribute("offset", Math.max(4, Math.min(84, ((yC - 10 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+          s2.setAttribute("offset", Math.max(8, Math.min(90, ((yC - 2 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+          s3.setAttribute("offset", Math.max(12, Math.min(96, ((yC + 5.5 - Y_TOP) / HEIGHT) * 100)).toFixed(1) + "%");
+          s4.setAttribute("stop-opacity", state.tailOp.toFixed(2));
+        }
+      }
+
+      gsap.set("#a1-sub", { opacity: 0, filter: "blur(6px)" });
+      gsap.set("#a1-rule", { scaleX: 1 });
+      gsap.set("#a1-canvas-wrap", { x: 0, scale: 1 });
+      renderRibbons();
+
+      const tl = gsap.timeline({ paused: true });
+      tl.to(state, { span: 32.5, shift: 8.2, tilt: 14.5, waveY: -3, foldMod: 0.54, tailOp: 0.94, duration: 1.25, ease: "expo.out", onUpdate: renderRibbons }, 0.04);
+      tl.fromTo("#a1-rule", { scaleX: 1 }, { scaleX: 2.3, duration: 0.46, ease: "expo.out", immediateRender: false }, 0.24);
+      tl.fromTo("#a1-sub", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.34, ease: "power3.out", immediateRender: false }, 0.32);
+
+      // 2.26 - 2.94s: Clean exit left; ribbons surge dead-center (x=-400, scale=1.44) and land before seam
+      tl.fromTo("#a1-copy", { x: 0, opacity: 1, filter: "blur(0px)" }, { x: -140, opacity: 0, filter: "blur(8px)", duration: 0.28, ease: "power3.in", immediateRender: false }, 2.24);
+      tl.fromTo("#a1-canvas-wrap", { x: 0, scale: 1 }, { x: -400, scale: 1.44, duration: 0.68, ease: "power2.inOut", immediateRender: false }, 2.26);
+      tl.to(state, { shift: 16.5, tilt: 17.5, waveY: -11, baseHw: 2.75, duration: 0.68, ease: "power2.inOut", onUpdate: renderRibbons }, 2.26);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["act1-source"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,67 @@
+# Wiki: publication-triggered compile, explicit compile, manual replacement and pages.
+base KnowledgeViews
+fault KnowledgeViews lose-unquoted CompleteManifest
+fault KnowledgeViews stale-activation ActivationFresh
+reach KnowledgeViews NoGeneratedWiki
+reach KnowledgeViews NoUnquotedSourceDenied
+reach KnowledgeViews NoManualWithoutModel
+reach KnowledgeViews NoWithdrawDuringRead
+reach KnowledgeViews NoReplacementBlocksActivation
+# Competing build attempts and cursor rotation have separate two-attempt bounds.
+base KnowledgeViewsOrdering
+fault KnowledgeViewsOrdering late-build ActivationFresh
+fault KnowledgeViewsOrdering discard-active AttemptKeepsActive
+fault KnowledgeViewsOrdering overwrite-hidden LatestNotHidden
+fault KnowledgeViewsOrdering stale-build-cas BuildCAS
+reach KnowledgeViewsOrdering NoManualBeforeFailedNew
+reach KnowledgeViewsOrdering NoOldFreshWiki
+base KnowledgeViewsWikiCursor
+fault KnowledgeViewsWikiCursor stale-wiki-page ViewReadsActualSources
+reach KnowledgeViewsWikiCursor NoWikiContinuation
+reach KnowledgeViewsWikiCursor NoStaleWikiContinuation
+fault KnowledgeViewsWikiCursor wiki-unbound ViewReadsActualSources
+fault KnowledgeViewsWikiCursor wiki-section-cursor WikiRequestSafe
+fault KnowledgeViewsWikiCursor fresh-fallback ViewSelectionSafe
+fault KnowledgeViewsWikiCursor trust-anchor ViewSelectionSafe
+reach KnowledgeViewsWikiCursor NoMismatchedFreshWiki
+reach KnowledgeViewsWikiCursor NoWrongWikiCaller
+reach KnowledgeViewsWikiCursor NoWrongWikiDelegation
+reach KnowledgeViewsWikiCursor NoWrongWikiQuery
+reach KnowledgeViewsWikiCursor NoWrongWikiAnchor
+reach KnowledgeViewsWikiCursor NoExpiredWikiContinuation
+reach KnowledgeViewsWikiCursor NoEpochWikiContinuation
+reach KnowledgeViewsWikiCursor NoWikiSectionAndCursor
+# Graph: valid endpoints and bounded traversal through visible nodes only.
+base KnowledgeViewsGraph
+fault KnowledgeViewsGraph dangling-edges GraphIntegrity
+fault KnowledgeViewsGraph hidden-bridge GraphTraversalSafe
+reach KnowledgeViewsGraph NoVisibleTraversal
+reach KnowledgeViewsGraph NoHiddenBridgePruned
+reach KnowledgeViewsGraph NoHiddenEdgePruned
+reach KnowledgeViewsGraph NoGraphBudget
+reach KnowledgeViewsGraph NoGraphCycleEdgeCap
+fault KnowledgeViewsGraph graph-ignore-edge-bytes GraphTraversalSafe
+fault KnowledgeViewsGraph graph-hidden-partial GraphTraversalSafe
+fault KnowledgeViewsGraph graph-fresh-fallback ViewSelectionSafe
+fault KnowledgeViewsGraph graph-trust-anchor ViewSelectionSafe
+reach KnowledgeViewsGraph NoOldFreshGraph
+reach KnowledgeViewsGraph NoMismatchedFreshGraph
+reach KnowledgeViewsGraph NoGraphBytes
+reach KnowledgeViewsGraph NoGraphNodeBytes
+# Index Compile accepts exactly the anchor; generation history exposes metadata only.
+base KnowledgeViewsIndex
+reach KnowledgeViewsIndex NoActiveIndexListed
+# Cross-target listing: independent slots, stable ties, and authorized pagination.
+base KnowledgeViewsList
+fault KnowledgeViewsList internal-state GenerationListVisible
+fault KnowledgeViewsList reverse-tie GenerationListVisible
+fault KnowledgeViewsList page-before-auth GenerationListVisible
+fault KnowledgeViewsList list-without-publish GenerationListVisible
+reach KnowledgeViewsList NoReadyPublicBuilding
+reach KnowledgeViewsList NoAllTargetTie
+reach KnowledgeViewsList NoAuthorizedNextPage
+reach KnowledgeViewsList NoOptionalTargetFilter
+reach KnowledgeViewsList NoHiddenOnlyPage
+reach KnowledgeViewsList NoListWithoutPublish
+reach KnowledgeViewsList NoListWrongFilter
+reach KnowledgeViewsList NoListPolicyChange
