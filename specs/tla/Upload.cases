@@ -5,10 +5,13 @@ fault UploadValidation wrong-binding SessionIsolation
 fault UploadValidation stale-reconnect ReconnectReadsCommittedParts
 fault UploadValidation missing-upload-expiry ReconnectReadsCommittedParts
 fault UploadValidation skip-part ConfirmedParts
+fault UploadValidation append-disabled UploadAppendEnabled
 fault UploadValidation skip-persisted-check CompletionAuthenticatesStorage
 fault Upload accept-changed ReceiptsDoNotAcceptChanges
 fault Upload collect-pinned PinProtectsObject
 fault Upload skip-parent-recheck ImportCommitContract
+fault Upload import-disabled ImportAdmission
+fault Upload late-disabled-import ImportCommitContract
 fault UploadEdit ignore-import-version ImportCommitContract
 reach Upload NoImportAfterExpiryWithPin
 reach Upload NoImportCollectionAfterSuccess
@@ -19,4 +22,7 @@ reach UploadValidation NoAbortCleanup
 reach UploadValidation NoExpiryCleanup
 reach UploadValidation NoCompletedReplay
 reach UploadValidation NoReconnectAfterUploadsDisabled
+reach UploadValidation NoDisabledAbortWithoutAppend
+reach Upload NoDisabledImportAdmission
+reach Upload NoDisabledPendingImportRejected
 reach UploadValidation NoExpiredUploadRead

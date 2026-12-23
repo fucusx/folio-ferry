@@ -51,8 +51,8 @@ Overlaps(p, lo, hi) == p.lo < hi /\ lo < p.hi
 Slice(ps, t) == LET matches == {p \in ps : Contains(p,t)}
                 IN IF matches = {} THEN None ELSE CHOOSE p \in matches : TRUE
 Current == history[Len(history)].periods
-Fact(text, status, origin, refs) ==
-    [text |-> text, status |-> status, origin |-> origin, refs |-> refs, at |-> now]
+Fact(text, status, origin, refs, openEnded) ==
+    [text |-> text, status |-> status, origin |-> origin, refs |-> refs, at |-> now, openEnded |-> openEnded]
 Snapshot(ps) == [at |-> now, periods |-> ps]
 
 Observe(actor, expected, observedAt, refs) ==
@@ -61,7 +61,7 @@ Observe(actor, expected, observedAt, refs) ==
     /\ EvidenceOK(refs) \/ Fault = "accept-revoked-observation"
     /\ observation' = [owner |-> Owner, observed |-> observedAt, at |-> now]
     /\ head' = 1
-    /\ facts' = <<Fact("observed", "PENDING", IF actor = Owner THEN "direct" ELSE "delegated", refs)>>
+    /\ facts' = <<Fact("observed", "PENDING", IF actor = Owner THEN "direct" ELSE "delegated", refs, TRUE)>>
     /\ history' = <<Snapshot({Period(observedAt, OpenEnd, 1)})>>
     /\ UNCHANGED <<now, tombstone, ann, lease, draft, enabled, sources, destination, approval>>
 
@@ -86,7 +86,7 @@ Correct(actor, expected, lo, hi, text, added) ==
                       ELSE Replace(Current,lo,hi,head+1)
        IN /\ touched # {} /\ EvidenceOK(oldRefs \cup added)
           /\ head' = head + 1
-          /\ facts' = Append(facts, Fact(text, "ACTIVE", origin, refs))
+          /\ facts' = Append(facts, Fact(text, "ACTIVE", origin, refs, hi = OpenEnd))
           /\ history' = Append(history,Snapshot(periods))
     /\ UNCHANGED <<now, observation, tombstone, ann, lease, draft, enabled, sources, destination, approval>>
 
@@ -111,7 +111,7 @@ Consolidate(outcome) ==
        ELSE LET state == IF outcome = "conflict" THEN "DISPUTED" ELSE "ACTIVE"
                 id == Len(facts) + 1
             IN /\ head' = head + 1
-               /\ facts' = Append(facts,Fact("derived",state,"derived",facts[1].refs))
+               /\ facts' = Append(facts,Fact("derived",state,"derived",facts[1].refs,TRUE))
                /\ history' = Append(history,Snapshot({Period(observation.observed,OpenEnd,id)}))
     /\ lease' = Done
     /\ UNCHANGED <<now, observation, tombstone, ann, draft, enabled, sources, destination, approval>>
@@ -130,9 +130,12 @@ KnowledgeAt(knownAt) ==
     LET past == {i \in DOMAIN history : history[i].at <= knownAt}
     IN IF past = {} THEN None ELSE CHOOSE i \in past : \A j \in past : j <= i
 
-StateOf(p) == LET f == facts[p.fact]
-              IN IF f.status = "ACTIVE" /\ p.hi = OpenEnd /\ now >= f.at + ReviewDays
-                 THEN "STALE" ELSE f.status
+(* Splitting a validity period copies the fact reference, not its review policy. *)
+ReviewAt(p) == LET f == facts[p.fact]
+    IN IF f.status = "ACTIVE" /\ (IF Fault = "review-from-slice" THEN p.hi = OpenEnd ELSE f.openEnded)
+       THEN f.at + ReviewDays ELSE 0
+StateOf(p) == LET due == ReviewAt(p) IN
+    IF due # 0 /\ now >= due THEN "STALE" ELSE facts[p.fact].status
 
 GetMemory(actor, validAt, knownAt) ==
     IF observation = None THEN None
@@ -149,8 +152,7 @@ GetMemory(actor, validAt, knownAt) ==
                           validTo |-> IF p.hi = OpenEnd THEN 0 ELSE p.hi,
                           recordedAt |-> history[i].at,
                           recordedUntil |-> IF i < Len(history) THEN history[i+1].at ELSE 0,
-                          reviewAt |-> IF p.hi = OpenEnd /\ facts[p.fact].status = "ACTIVE"
-                                       THEN facts[p.fact].at + ReviewDays ELSE 0]
+                          reviewAt |-> ReviewAt(p)]
 
 ListMemories(actor, filter) ==
     LET m == GetMemory(actor,now,now)
@@ -287,6 +289,7 @@ CorrectionContract ==
                    THEN IF new = None THEN FALSE ELSE new.fact = head' /\ latest.status = "ACTIVE"
                    ELSE IF old = None THEN new = None
                         ELSE IF new = None THEN FALSE ELSE old.fact = new.fact
+          /\ latest.openEnded = (hi = OpenEnd)
           /\ latest.refs = added \cup UNION {facts[p.fact].refs : p \in {q \in Current : Overlaps(q,lo,hi)}}]_v
 
 ValidTimes == 0..(OpenEnd-1)
@@ -321,7 +324,8 @@ ReadContract ==
                      IN IF ~(f.refs \subseteq sources) THEN m = None
                         ELSE /\ m # None
                              /\ <<m.version, m.factVersion, m.text>> = <<head, p.fact, f.text>>
-                             /\ m.state = (IF f.status = "ACTIVE" /\ p.hi = OpenEnd /\
+                             /\ m.reviewAt = (IF f.status = "ACTIVE" /\ f.openEnded THEN f.at + ReviewDays ELSE 0)
+                             /\ m.state = (IF f.status = "ACTIVE" /\ f.openEnded /\
                                               f.at + ReviewDays <= now THEN "STALE" ELSE f.status)
                              /\ Recall(Owner,t,k,FALSE) = (IF m.state = "ACTIVE" THEN {m} ELSE {})
                              /\ Recall(Owner,t,k,TRUE) =
@@ -336,7 +340,7 @@ IndependentDraft ==
            IN /\ p # None /\ approval # None
               /\ facts[p.fact].origin = "direct" /\ facts[p.fact].refs = {}
               /\ facts[p.fact].status = "ACTIVE"
-              /\ p.hi # OpenEnd \/ now < facts[p.fact].at + ReviewDays
+              /\ ~facts[p.fact].openEnded \/ now < facts[p.fact].at + ReviewDays
               /\ approval.actor = observation.owner /\ approval.expected = 0 /\ approval.confirmed
               /\ <<approval.head, approval.fact, approval.text>> = <<head, p.fact, facts[p.fact].text>>
               /\ draft'.text = facts[p.fact].text /\ ~draft'.published
@@ -359,6 +363,14 @@ NoIndependentForgottenCopy ==
           /\ history # <<>> /\ head = 4 /\ GetMemory(Owner,2,5) = None
           /\ Recall(Owner,2,5,TRUE) = {} ))
 NoDisabledForget == [][~(head > 0 /\ ~enabled /\ ~tombstone /\ tombstone')]_v
+NoSplitReviewDeadline == [](~(now = 7 /\ head = 3 /\ enabled /\ ~tombstone /\ 2 \in ann /\ history[3].at = 6
+    /\ LET original == GetMemory(Owner,1,5)
+           split == GetMemory(Owner,1,6)
+           corrected == GetMemory(Owner,2,6)
+       IN /\ original.factVersion = 2 /\ split.factVersion = 2 /\ split.validTo = 2
+          /\ original.state = "STALE" /\ split.state = "STALE" /\ original.reviewAt = 7 /\ split.reviewAt = 7
+          /\ Recall(Owner,1,6,FALSE) = {} /\ Recall(Owner,1,6,TRUE) = {}
+          /\ corrected.factVersion = 3 /\ corrected.state = "ACTIVE" /\ corrected.reviewAt = 0))
 NoBackdatedStale ==
     [](~( /\ now = 7 /\ head = 2 /\ observation.observed = 1 /\ observation.at = 4
           /\ GetMemory(Owner,7,7) # None /\ GetMemory(Owner,7,7).state = "STALE"

@@ -48,7 +48,7 @@ AdminTool == "publish"
 ReadOff == {"disable-mcp-read", "emergency-mcp-read"}
 Restrictions == ReadOff \cup {"disable-mcp-write", "disable-memory", "disable-wiki", "disable-graph",
                               "drop-write", "drop-read", "drop-delegate", "expire", "close-barrier",
-                              "source-unknown", "withdrawn", "rebind"}
+                              "source-unknown", "withdrawn", "source-memory-off", "rebind"}
 Absent == [present |-> FALSE]
 
 VARIABLES settings, advertised, call, decision, observations
@@ -92,7 +92,10 @@ Now == IF settings.restriction = "expire" THEN 1 ELSE 0
 GlobalOpen == settings.restriction # "close-barrier"
 PrivateWrite == settings.restriction # "drop-write"
 PrivateRead == settings.restriction # "drop-read"
-SourcesAllowed(r) == settings.restriction # "source-unknown" \/ "evidence" \notin r.fields
+(* This fixture's external evidence depends on a published source whose
+   identity, current readability and source-library memory policy must hold. *)
+SourcesAllowed(r) == "evidence" \notin r.fields \/
+    settings.restriction \notin {"source-unknown", "withdrawn", "source-memory-off"}
 
 EligibleReadTools ==
   {t \in ReadTools : Now < Context.expires /\ "read" \in Context.actions /\ Supported(t)
@@ -160,7 +163,8 @@ DomainRead(q) ==
                    [] OTHER -> 1]
 
 CurrentServicePolicy(r) ==
-  IF r.tool = Observe THEN r.tool \in VisibleTools /\ GlobalOpen /\ SourcesAllowed(r)
+  IF r.tool = Observe THEN r.tool \in VisibleTools /\ GlobalOpen /\
+      (SourcesAllowed(r) \/ (Fault = "ignore-withdrawn-observe" /\ settings.restriction = "withdrawn"))
   ELSE IF r.tool \in ReadTools THEN McpReadEnabled /\ DomainReadAllowed(GrpcIntent(r)) ELSE FALSE
 
 BeginCall(r) ==
@@ -229,6 +233,8 @@ ReadsUseSharedProjection == [] [decision = Absent /\ decision' # Absent =>
   THEN decision'.payload # NoPayload /\ decision'.payload = DomainRead(GrpcIntent(r))
   ELSE decision'.payload = NoPayload]_vars
 
+ObservationSourceCurrent == [][observations' # observations => SourcesAllowed(call.request)]_vars
+
 ObservationBundle ==
   IF decision # Absent /\ decision.result = "allowed" /\ decision.tool = Observe
   THEN observations = {[owner |-> TrustedOwner, requestId |-> call.request.requestId, expectedVersion |-> 0]}
@@ -279,4 +285,15 @@ NoSharedPublishedPayload == [] [~(decision = Absent /\ decision' # Absent /\
 NoOtherReadDuringGraphOff == [] [~(settings.restriction = "disable-graph" /\
   decision = Absent /\ decision' # Absent /\ decision'.tool = "knowledge_read" /\
   decision'.result = "allowed" /\ decision'.payload.revision = 1)]_vars
+SourcedObserveDenied == call # Absent /\ call.request = SourcedObserve /\
+  decision = Absent /\ decision' # Absent /\ decision'.result = "denied" /\ observations' = {}
+NoWithdrawnFreshObserveDenied == [][~(SourcedObserveDenied /\ settings.restriction = "withdrawn" /\
+  call.decision = "denied" /\ call.stamp = settings)]_vars
+NoWithdrawnInFlightObserveDenied == [][~(SourcedObserveDenied /\ settings.restriction = "withdrawn" /\
+  call.decision = "allowed")]_vars
+NoSourceMemoryOffObserveDenied == [][~(SourcedObserveDenied /\ settings.restriction = "source-memory-off" /\
+  call.stamp = settings)]_vars
+NoIndependentObserveDuringWithdraw == [][~(settings.restriction = "withdrawn" /\ call # Absent /\
+  call.request = ObserveRequest /\ decision = Absent /\ decision' # Absent /\
+  decision'.result = "allowed" /\ observations' = {ObserveRow(ObserveRequest)})]_vars
 =============================================================================

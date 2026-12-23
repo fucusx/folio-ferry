@@ -10,23 +10,23 @@
 |---|---|---|
 | LibraryService (9) | `PutKnowledgeBase`, `ArchiveKnowledgeBase`, `DeleteKnowledgeBase`, `PutCollection`, `DeleteCollection` | [`Catalog`](Catalog.tla)：可信父范围、关系就绪后才可读、归档冻结、解档重验、删空集合/库和墓碑。宿主关系初始化对账见 `Authorization`。 |
 | | `GetKnowledgeBase`, `ListKnowledgeBases`, `GetCollection`, `ListCollections` | `Catalog` 检查目录与归档元数据、单独的集合权限和集合列表的授权后分页；对子项的直授不扩大为父目录列举权。库列表未单独执行续页轨迹，实际游标实现和错误信息另测。 |
-| UploadService (5) | `BeginUpload`, `AppendUpload`, `CompleteUpload`, `AbortUpload` | [`Upload`](Upload.tla)：身份/委托/目标绑定、段序和重传、总量/摘要/类型校验、原件生成和会话终止。实际哈希、UTF-8 解析与对象存储耐久性是适配器边界。 |
+| UploadService (5) | `BeginUpload`, `AppendUpload`, `CompleteUpload`, `AbortUpload` | [`Upload`](Upload.tla)：身份/委托/目标绑定、段序和重传、总量/摘要/类型校验、原件生成和会话终止。关闭上传后拒绝追加或完成，仍允许中止。实际哈希、UTF-8 解析与对象存储耐久性是适配器边界。 |
 | | `GetUpload` | `Upload` 的 `ReconnectReadsCommittedParts` 检查受信会话绑定、服务端到期时间和已提交的分块号、版本。关闭上传功能不阻断已绑定用户查看状态。 |
-| DocumentService (11) | `ImportDocument`, `PutDraft`, `DiscardDraft`, `DeleteDocument` | `Upload` 固定原件与目标头，只产新草稿；`Catalog` 归属、草稿撤销与未发布时才可删除；`Publication` 保持草稿与发布指针独立。 |
-| | `Publish`, `Withdraw` | [`Publication`](Publication.tla)：CAS、审计/回执/增量/任务原子性、同键幂等，撤下不受普通入队阻塞。 |
+| DocumentService (11) | `ImportDocument`, `PutDraft`, `DiscardDraft`, `DeleteDocument` | `Upload` 固定原件与目标头，只产新草稿；关闭上传后既不受理新导入，也不提交在途导入。`Catalog` 检查归属、草稿撤销与未发布时才可删除；`Publication` 保持草稿与发布指针独立。 |
+| | `Publish`, `Withdraw` | [`Publication`](Publication.tla)：CAS、审计/回执/增量/任务原子性、同键幂等。撤下事务持久化独立清理意图，重放原作业号，不受普通构建队列阻塞；查证据时核对捕获的发布指针。 |
 | | `GetDocumentHead`, `GetDocument`, `ListDocuments`, `ListRevisions`, `ListChunks` | `Catalog` 分开检查审核者、编辑者与读者，历史要求当前来源，文档列表精确筛选且授权后分页；`Publication` 检查最终放行；`Search` 检查分片的活动代、摘录和游标绑定。 |
-| RetrievalService (8) | `Search`, `GetEvidence` | [`Search`](Search.tla) 检查库范围、可见排名、预算、双边降级同意、热更新/切代、模型外发与缓存复核。搜索摘录、分片和证据读复用冻结正文的字节坐标；`GetEvidence` 不依赖索引。索引算法、规范化和真实召回质量另测。 |
+| RetrievalService (8) | `Search`, `GetEvidence` | [`Search`](Search.tla) 检查库范围、可见排名、预算、双边降级同意、热更新/切代、模型外发与缓存复核。缺活动索引绑定时不进入编码或扫描；有效索引无匹配可返回空。搜索摘录、分片和证据读复用冻结正文的字节坐标；`GetEvidence` 不依赖索引。索引算法、规范化和真实召回质量另测。 |
 | | `Compile`, `PutWiki`, `PutGraph` | [`KnowledgeViews`](KnowledgeViews.tla) 受理最新序号、来源和手工代竞争；`Publication` 展示代表性索引激活，`JobScheduler` 承担通用租约约束。 |
-| | `ListGenerations`, `ReadWiki`, `ExploreGraph` | `KnowledgeViews` 检查公共状态映射、可见代排序/分页、旧代或错误锚点不回退、Wiki 游标绑定、图遍历与端点/字节预算。真实字节计量和图数据另测。 |
+| | `ListGenerations`, `ReadWiki`, `ExploreGraph` | `KnowledgeViews` 检查公共状态映射、可见代排序/分页、列表和读请求共用公开 `generationId`、旧代或错误锚点不回退、Wiki 游标绑定、图遍历与端点/字节预算。兼容热更新保留活动视图，已退出物理代上的旧槽只返回历史元数据。真实字节计量和图数据另测。 |
 | MemoryService (7) | `Observe`, `Correct`, `Forget`, `ProposeKnowledge` | [`Memory`](Memory.tla)：观察/采信、更正、遗忘、本人明确批准的独立草稿；`EngineComposition` 合成检查遗忘、缓存与切代。 |
-| | `GetMemory`, `ListMemories`, `Recall` | `Memory` 按有效时间、获知时间、复核期和保留期选择事实；[`MemoryRecall`](MemoryRecall.tla) 检查选定的向量读取路径：物理绑定有效、事实和所有者过滤先于相关度截取、最终拒绝已遗忘等失效结果。向量路径失证不是业务空结果，不影响独立的结构化读取规则。 |
+| | `GetMemory`, `ListMemories`, `Recall` | `Memory` 按有效时间、获知时间、复核期和保留期选择事实；更正切分区间不改变被保留事实的复核期限。[`MemoryRecall`](MemoryRecall.tla) 检查选定的向量读取路径：物理绑定有效、事实和所有者过滤先于相关度截取、最终拒绝已过期或已遗忘的结果。向量路径失证不是业务空结果，不影响独立的结构化读取规则。 |
 | ModelService (6) | `RegisterModel`, `ProbeModel`, `SetModelEnabled` | [`ModelCalls`](ModelCalls.tla)：注册默认停用、当前探测、受信端点；另有预算、派送、供应方未知结果对账和迟到结果保护。 |
 | | `GetModel`, `ListModels`, `ListUsableModels` | `ModelCalls` 检查模型管理员档案视图及库管理者按宿主允许名单读取脱敏模型；可见档案不构成外发许可。真实档案目录、SDK 和配额另测。 |
 | ConfigService (10) | `PreviewConfig`, `ApplyConfig`, `SetEmergencyPolicy` | [`Settings`](Settings.tla)：固定默认、覆盖/重置、计划、绑定预览、分项确认、不兼容异步激活、紧急限制。 |
 | | `ExplainDependencies`, `DescribeConfig`, `GetDefaults`, `GetConfig`, `ListConfigVersions`, `GetCapabilities`, `GetEmergencyPolicy` | `Settings` 检查库/部署/运维权限分离、历史快照与当前头、字段硬限制、请求的依赖闭包和脱敏。完整字段与依赖表、文案按协议和 Rust 数据驱动测试验收。 |
-| MigrationService (14) | `PauseMigration`, `ResumeMigration`, `PreviewRepair`, `ApplyRepair`, `ResolveReparseCandidate` | [`Migration`](Migration.tla) 的 `Pause`/`Resume`、修复票据/限定失败项；[`Reparse`](Reparse.tla) 的 `ResolveReparseCandidate` 只能保存草稿或跳过。 |
+| MigrationService (14) | `PauseMigration`, `ResumeMigration`, `PreviewRepair`, `ApplyRepair`, `ResolveReparseCandidate` | [`Migration`](Migration.tla) 的 `Pause`/`Resume`、修复票据/限定失败项；[`Reparse`](Reparse.tla) 在迁移成功后才允许对 `PENDING` 候选跳过或保存草稿，不得把失败工作项标记为已处置的候选。 |
 | | `ListMigrations`, `GetMigration`, `ListMigrationShards`, `GetMigrationFailures`, `ListMigrationEvents`, `GetMigrationChecks`, `GetRepair`, `ListReparseCandidates`, `GetReparseCandidate` | `Migration` 检查持久进度与公开投影；[`MigrationReads`](MigrationReads.tla) 检查长轮询最终授权、游标位置及固定故障扫描水位与当前 `itemRef` 授权。`Reparse` 检查候选列表权限、分页、脱敏和未失效候选的正文读取。 |
-| JobService (4) | `CancelJob`, `RetryJob` | [`JobScheduler`](JobScheduler.tla)：带版本的终态竞争，已失败旧作业不复开，唯一后继和同键原回执；迁移/清理用专门流程。 |
+| JobService (4) | `CancelJob`, `RetryJob` | [`JobScheduler`](JobScheduler.tla)：带版本的终态竞争，已失败旧作业不复开，唯一后继；重试回执绑定原主体与委托，管理权不能重放他人的请求。迁移/清理用专门流程。 |
 | | `GetJob`, `ListJobs` | `JobScheduler` 的 `ScopedReads` 与 `ImportReadContract`：本人/管理员范围、私人任务隔离、清理进度脱敏。成功导入返回草稿文档与修订而非构建代，撤销必要访问权后两种投影均隐藏任务。 |
 
 ## MCP：10 个工具
@@ -44,7 +44,7 @@
 | `knowledge_graph` | `ExploreGraph` |
 | `memory_recall` | `Recall` |
 | `memory_read` | `GetMemory` |
-| `memory_observe` | `Observe`，需启用 MCP 写与私人记忆、本人写权及单独委托；不可用于 `Forget`、发布或管理。 |
+| `memory_observe` | `Observe`，需启用 MCP 写与私人记忆、本人写权及单独委托；外部证据仍须当前有效、可读且来源库允许记忆。不可用于 `Forget`、发布或管理。 |
 
 ## 跨域约束与 Rust/DST 验收
 
@@ -58,8 +58,8 @@
 | [#7](https://github.com/fucusx/folio-ferry/issues/7) 配置/模型 | 确认配置写入与公有读快照语义、目标权限和脱敏、失败候选不解除即时限制。按当前库筛选可用档案，模型停用、来源撤回或计费未知不绕过派送/消费与重试边界。设置限一库加部署目标和五类代表字段；模型读取限一档案、两库，调用限一次逻辑调用、两次尝试和两个来源。真实分词、第三方对账和并发费用上限由适配器验证。 |
 | [#8](https://github.com/fucusx/folio-ferry/issues/8) 重建/迁移 | `ContinuousReplay`、`AppliedCurrentProof`、`DurableActivation`、`ActivatedIndependentLayout` 检查连续追平和独立布局。事件读检查登记后复查、失权、空页和重置；故障页的数字水位由客户端保持，不是授权凭据。重解析转稿仍只修改一个文档，列表有多个候选保证排序和逐项授权；真实索引可读、锁和一致快照须独立取证。 |
 | [#9](https://github.com/fucusx/folio-ferry/issues/9) 作业 | `CommitUsesAuthority` 同时防旧任务、旧分片执行者和旧输入；普通池满时独立许可仍可用；失败释放、崩溃重扫、重试只建一个后继。`ImportReadContract` 检查完成导入后本人/所属库管理员读取草稿坐标，撤权后不给详情或列表行。公平性、容量和实际数据库时钟未证明。 |
-| [#9](https://github.com/fucusx/folio-ferry/issues/9) [`Recovery`](Recovery.tla) | `AckHasIndependentRecord`：确认前独立持久化；`CompleteRecovery`：已知截止点、逐条无空洞、复核后再开；`CurrentServingIncarnation`：旧进程/句柄不能提交。旧备份恢复场景分别检查撤下/删除/遗忘和撤权/禁用，分别界定 3/2 个事件，单备份、单次主库丢失；复核证据来自受信适配器，未实现多现场自动恢复或测量 RPO/RTO。 |
-| [#9](https://github.com/fucusx/folio-ferry/issues/9) [`Upgrade`](Upgrade.tla) | `VersionSafeWriter`、`OldLeasesCannotCommit`、`CleanUpAfterDrain`：先扩展和验证读、停旧写/旧租约、再切新写；新格式落地后禁止未验证降级；保留字段号/写入记录。两代二进制、一个代表性作业、至多两次业务提交；真实 ProtoJSON、旧客户端、滚动数据库升级仍需集成验证。 |
+| [#9](https://github.com/fucusx/folio-ferry/issues/9) [`Recovery`](Recovery.tla) | `CommitHasIndependentIntent`、`AckHasIndependentRecord`：独立写入意图先于主库提交，独立完成记录先于回复。`CompleteRecovery` 检查截止点、无空洞、无待核对意图及当前复核；已提交但未回复的遗忘也不得复活。缺少独立证据时不开放。模型限单备份、单次主库丢失、分别检查 3/2 个事件；未建模取得未知提交凭据的运维过程或测量 RPO/RTO。 |
+| [#9](https://github.com/fucusx/folio-ferry/issues/9) [`Upgrade`](Upgrade.tla) | `VersionSafeWriter`、`OldLeasesCannotCommit`、`CompatibleWritesUseCurrentWriter`、`CleanUpAfterDrain`：先扩展和验证读、停旧写/旧租约，再切新写；格式兼容的旧执行者同样必须通过写入代次检查；回退不删除已提交内容。两代二进制、一个代表性作业、至多两次业务提交；真实 ProtoJSON、旧客户端、滚动数据库升级仍需集成验证。 |
 | [#9](https://github.com/fucusx/folio-ferry/issues/9) [`EngineComposition`](EngineComposition.tla) | `VerifiedCutoverOnly`：人工改 Wiki 或遗忘后，带旧内容水位的验证不得切代；`ReleasedPayloadStillEligible`：旧缓存、权限 epoch、来源撤下、模型停用和执行代次要在最后核对。三组配置局部合成领域输入/输出，不是对所有模块做乘积或等价性证明。 |
 
 ### 通用协议规则

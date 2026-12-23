@@ -46,10 +46,13 @@ EmptyResult == [job |-> 0, jobWorker |-> "", jobFence |-> 0, shardWorker |-> "",
 NoDraftRef == [documentId |-> "", revision |-> 0]
 ImportedDraft == [documentId |-> "imported-document", revision |-> 1]
 EmptyCancel == [actor |-> "", expected |-> 0]
+RetryContext(actor, delegation) == [actor |-> actor, delegation |-> delegation]
+NoRetryContext == RetryContext("", "")
+RetryContexts == {RetryContext("alice", "direct"), RetryContext("alice", "delegated"), RetryContext("admin", "direct")}
 EmptyRow == [state |-> "ABSENT", version |-> 0, attempts |-> 0,
              fence |-> 0, shardFence |-> 0, lease |-> EmptyLease, shard |-> EmptyLease,
              target |-> InitialTarget, created |-> 0, deadline |-> 0, due |-> 0,
-             failure |-> "none", retryable |-> FALSE, parent |-> 0, retryKey |-> 0,
+             failure |-> "none", retryable |-> FALSE, parent |-> 0, retryKey |-> 0, retryContext |-> NoRetryContext,
              cancel |-> EmptyCancel, result |-> EmptyResult, draftRef |-> NoDraftRef, completed |-> 0]
 
 VARIABLES now, process, jobs, admitted, generation, inputVersion,
@@ -251,24 +254,26 @@ Children(j) == {c \in JobIds : jobs[c].parent = j}
 \* JobService.RetryJob: atomically reserve ordinary queue capacity and insert
 \* a fresh job, bound to the still-current old plan, without changing the old
 \* row. Two symbolic request keys race for the same failed parent.
-RetryJob(actor, j, expected, key) ==
+RetryJob(context, j, expected, key) ==
     LET r == jobs[j]
         child == IF key = 1 THEN RetryA ELSE RetryB
     IN /\ Online /\ (Fault = "retry-control" \/ Kind(j) \notin {"CONFIG", "CLEANUP"})
-       /\ CanOperate(actor, j) /\ (Fault = "stale-retry" \/ InputsCurrent(j))
+       /\ CanOperate(context.actor, j) /\ (Fault = "stale-retry" \/ InputsCurrent(j))
        /\ r.version = expected /\ r.state = "FAILED" /\ r.retryable
        /\ (Fault = "duplicate-retry" \/ Children(j) = {})
        /\ jobs[child].state = "ABSENT" /\ HasAdmission(child)
-       /\ jobs' = [jobs EXCEPT ![child] = Row(r.target, now, j, key)]
+       /\ jobs' = [jobs EXCEPT ![child] = [Row(r.target, now, j, key) EXCEPT !.retryContext = context]]
        /\ admitted' = admitted \cup {child}
        /\ UNCHANGED <<now, process, generation, inputVersion, sourceAvailable,
                       dependencyUp, tombstone, held, interactive, issued, replayed, rejected>>
 
-RetryReply(actor, j, expected, key) ==
-    LET children == {c \in Children(j) : jobs[c].retryKey = key} IN
-    IF Online /\ CanOperate(actor, j) /\ jobs[j].version = expected /\ children # {}
-    THEN [jobId |-> CHOOSE c \in children : TRUE, state |-> "QUEUED", version |-> 1]
-    ELSE "hidden"
+RetryReceipt(c) == [jobId |-> c, state |-> "QUEUED", version |-> 1]
+RetryReply(context, j, expected, key) ==
+    LET children == {c \in Children(j) : /\ jobs[c].retryKey = key
+        /\ (jobs[c].retryContext.actor = context.actor \/ Fault = "retry-ignore-principal")
+        /\ (jobs[c].retryContext.delegation = context.delegation \/ Fault = "retry-ignore-delegation")} IN
+    IF Online /\ CanOperate(context.actor, j) /\ jobs[j].version = expected /\ children # {}
+    THEN <<RetryReceipt(CHOOSE c \in children : TRUE)>> ELSE <<>>
 
 \* Split bounded workloads: clocks are primary DB ticks, never worker times.
 \* One dispatcher incarnation and one process restart; the crash drops its
@@ -338,7 +343,8 @@ Next ==
         \/ /\ j = Bulk /\ \E state \in Parked : ParkConfig(s, state)
     \/ /\ Scenario \in {"retry", "pools"}
        /\ \E j \in (IF Scenario = "retry" THEN {Index} ELSE {Bulk, Purge}) :
-            \E expected \in Versions(j), key \in {1, 2} : RetryJob(Owner(j), j, expected, key)
+            \E expected \in Versions(j), key \in {1, 2} :
+                RetryJob(RetryContext(Owner(j), "direct"), j, expected, key)
     \/ /\ Scenario \in {"lease", "restart", "retry", "inputs"} /\ Tick
     \/ /\ Scenario = "restart" /\ (Crash \/ Restart)
     \/ /\ Scenario \in {"inputs", "retry"} /\ (AdvanceGeneration \/ AdvanceInput)
@@ -414,6 +420,10 @@ OrdinaryBackpressure ==
 CleanupStaysDeleted == Purge \in admitted => tombstone
 
 RetryIsSingle == \A j \in JobIds : Cardinality(Children(j)) <= 1
+RetryReceiptsArePrivate == \A c \in Children(Index), context \in RetryContexts :
+    LET reply == RetryReply(context, Index, jobs[Index].version, jobs[c].retryKey) IN
+    IF Online /\ CanOperate(context.actor, Index) /\ context = jobs[c].retryContext
+    THEN reply = <<RetryReceipt(c)>> ELSE reply = <<>>
 RetryKeepsFailedParent ==
     \A j \in JobIds : Children(j) # {} =>
         /\ jobs[j].state = "FAILED" /\ jobs[j].retryable /\ Kind(j) \notin {"CONFIG", "CLEANUP"}
@@ -499,7 +509,17 @@ NoRenewal == [] (~(jobs[Index].state = "RUNNING" /\ jobs[Index].attempts = 1
                    /\ now = 1 /\ jobs[Index].created = 0 /\ jobs[Index].shard.until = 3))
 NoRetrySuccessor == [] (~(jobs[Index].attempts = MaxAttempts
     /\ jobs[Index].state = "FAILED" /\ \E c \in Children(Index) :
-       jobs[c].state = "SUCCEEDED" /\ RetryReply("alice", Index, jobs[Index].version, jobs[c].retryKey).jobId = c))
+       jobs[c].state = "SUCCEEDED" /\ RetryReply(RetryContext("alice", "direct"), Index,
+                                                 jobs[Index].version, jobs[c].retryKey) = <<RetryReceipt(c)>>))
+NoOtherRetryCallerRejected == [](~(\E c \in Children(Index) :
+    LET key == jobs[c].retryKey
+        version == jobs[Index].version
+        admin == RetryContext("admin", "direct")
+    IN /\ CanOperate(admin.actor, Index) /\ Cardinality(Children(Index)) = 1
+       /\ RetryReply(RetryContext("alice", "direct"), Index, version, key) = <<RetryReceipt(c)>>
+       /\ RetryReply(admin, Index, version, key) = <<>>
+       /\ RetryReply(RetryContext("alice", "delegated"), Index, version, key) = <<>>
+       /\ ~ENABLED RetryJob(admin, Index, version, 3 - key)))
 NoCancelWin == [] (~(jobs[Index].state = "CANCELLED" /\ jobs[Index].attempts = 1 /\ Index \in rejected))
 NoDeadlineFailure == [] (~(jobs[Index].state = "FAILED" /\ jobs[Index].failure = "deadline"
                            /\ jobs[Index].attempts = 1 /\ Index \notin held))

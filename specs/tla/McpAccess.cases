@@ -8,6 +8,7 @@ fault McpAccessToggle ignore-owner CurrentCallPolicy
 fault McpAccessToggle wrong-write-meta ObservationBundle
 fault McpAccessToggle list-read-disabled AdvertisedOnlyEligible
 fault McpAccessToggle stale-mcp-read CurrentCallPolicy
+fault McpAccessToggle ignore-withdrawn-observe ObservationSourceCurrent
 fault McpAccessSurface divergent-read ReadsUseSharedProjection
 reach McpAccessSurface NoAllNineAdvertised
 reach McpAccessSurface NoCallWithoutList
@@ -15,6 +16,10 @@ reach McpAccessSurface NoInvalidArgumentDenial
 reach McpAccessSurface NoAdminDenial
 reach McpAccessSurface NoStagedObserveDenial
 reach McpAccessToggle NoAuthorizedObserve
+reach McpAccessToggle NoWithdrawnFreshObserveDenied
+reach McpAccessToggle NoWithdrawnInFlightObserveDenied
+reach McpAccessToggle NoSourceMemoryOffObserveDenied
+reach McpAccessToggle NoIndependentObserveDuringWithdraw
 reach McpAccessToggle NoStaleListDenial
 reach McpAccessToggle NoWrongOwnerDenial
 reach McpAccessToggle NoReadOffList

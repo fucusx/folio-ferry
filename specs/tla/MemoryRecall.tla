@@ -44,11 +44,12 @@ History(m) ==
                        Snapshot(5,{Period(1,2,1), Period(2,4,2), Period(4,OpenEnd,1)})>>
     ELSE <<Snapshot(3,{Period(1,8,CASE m = "b" -> 3 [] m = "c" -> 4 [] m = "d" -> 6 [] OTHER -> 5)})>>
 RecordedObservation(m) == IF m = "b" THEN 2 ELSE 3
-Fact(text, state, accepted, refs) == [text |-> text, state |-> state, at |-> accepted, refs |-> refs]
-Facts == <<Fact("old", "ACTIVE", 3, {"source-1"}),
-           Fact("correction", "ACTIVE", 5, AllSources),
-           Fact("second", "ACTIVE", 3, {}), Fact("third", "ACTIVE", 3, {}), Fact("other owner", "ACTIVE", 3, {}),
-           Fact("pending", "PENDING", 3, {})>>
+Fact(text, state, accepted, refs, openEnded) ==
+    [text |-> text, state |-> state, at |-> accepted, refs |-> refs, openEnded |-> openEnded]
+Facts == <<Fact("old", "ACTIVE", 3, {"source-1"}, TRUE),
+           Fact("correction", "ACTIVE", 5, AllSources, FALSE),
+           Fact("second", "ACTIVE", 3, {}, FALSE), Fact("third", "ACTIVE", 3, {}, FALSE),
+           Fact("other owner", "ACTIVE", 3, {}, FALSE), Fact("pending", "PENDING", 3, {}, FALSE)>>
 
 (* Deployment 8 uses the same physical rows as deployment 7. Limits 3 and 2
    are scaled fixtures, not deployment defaults. Prepared version 9 has a
@@ -98,7 +99,9 @@ Selected(m, q) ==
             IN IF periods = {} THEN None
                ELSE [slot |-> s, period |-> CHOOSE p \in periods : TRUE]
 
-ReviewAt(p) == IF p.hi = OpenEnd THEN Facts[p.fact].at + ReviewDays ELSE 0
+ReviewAt(p) == LET f == Facts[p.fact] IN
+    IF f.state = "ACTIVE" /\ (IF Fault = "review-from-slice" THEN p.hi = OpenEnd ELSE f.openEnded)
+    THEN f.at + ReviewDays ELSE 0
 CurrentFactOK(m, p, final) ==
     /\ m \notin Forgotten \/ (final /\ Fault = "release-forgotten")
     /\ Clock < RecordedObservation(m) + RetentionDays \/ (final /\ Fault = "release-expired")
@@ -168,7 +171,7 @@ Change ==
     /\ UNCHANGED <<held,reply>>
 
 Times == CASE Scenario = "query" -> {<<0,0>>, <<2,4>>, <<2,5>>, <<4,5>>, <<2,2>>}
-           [] Scenario = "guard" -> {<<2,4>>, <<2,5>>}
+           [] Scenario = "guard" -> {<<2,4>>, <<2,5>>, <<1,5>>}
            [] OTHER -> {<<2,4>>}
 Terms == CASE Scenario = "query" -> {"mixed", "foreign-only", "legacy-only"}
            [] Scenario = "binding" -> {"mixed"}
@@ -239,7 +242,7 @@ DisclosableSlices(i, q) ==
        ELSE UNION {
             {[slot |-> s, period |-> p] : p \in {p \in h[s].periods :
                /\ p.lo <= q.validAt /\ q.validAt < p.hi /\ p.fact = r.fact
-               /\ p.hi # OpenEnd \/ Clock < Facts[r.fact].at + ReviewDays}}
+               /\ ~Facts[r.fact].openEnded \/ Clock < Facts[r.fact].at + ReviewDays}}
            : s \in {s \in DOMAIN h : /\ h[s].at <= q.knownAt
                                     /\ IF s = Len(h) THEN TRUE ELSE q.knownAt < h[s+1].at}}
 
@@ -258,7 +261,9 @@ RankingContract ==
                      /\ i \in fit /\ \A l \in DOMAIN order \ {j} : order[l] # i
                      /\ j = 1 + Cardinality({x \in fit : Rows[x].score > Rows[i].score \/
                                                   (Rows[x].score = Rows[i].score /\ x < i)})
-                     /\ \E s \in DisclosableSlices(i,q) : items[j] = Payload(Rows[i].memory,s)]_v
+                     /\ \E s \in DisclosableSlices(i,q) : items[j] = Payload(Rows[i].memory,s)
+                     /\ LET f == Facts[Rows[i].fact] IN
+                        items[j].reviewAt = (IF f.openEnded THEN f.at + ReviewDays ELSE 0)]_v
 
 Released == reply = None /\ reply' # None
 ReleaseContract ==
@@ -348,6 +353,13 @@ NoRevokedGrantGuard ==
 NoReviewGuard ==
     [][~(Released /\ event = "clock" /\ HeldFact(1) /\ held.request.at = 6 /\
          reply' = Failure("RELEASE_REJECTED"))]_v
+NoSplitReviewGuard ==
+    [][~(Released /\ event = "clock" /\ HeldFact(1) /\ held.request.at = 6 /\
+         <<held.request.validAt,held.request.knownAt>> = <<1,5>> /\ held.result.items[1].validTo = 2 /\
+         held.result.items[1].reviewAt = 7 /\ reply' = Failure("RELEASE_REJECTED"))]_v
+NoFreshSplitStale ==
+    [][~(Released /\ event = "clock" /\ held.request.at = 7 /\ held.request.term = "a-only" /\
+         <<held.request.validAt,held.request.knownAt>> = <<1,5>> /\ reply' = Successful(held.request,<<>>))]_v
 NoRetentionGuard ==
     [][~(Released /\ event = "clock" /\ HeldFact(3) /\ held.request.at = 6 /\
          reply' = Failure("RELEASE_REJECTED"))]_v

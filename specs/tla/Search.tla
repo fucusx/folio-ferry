@@ -9,7 +9,7 @@ ASSUME Fault \in {"none", "unfiltered-model", "raw-rank", "filter-after-score", 
                  "hot-memo", "hot-limit", "stale-encoding", "scope-bypass", "role-expansion",
                  "filter-doc", "filter-collection", "filter-tags", "filter-from", "filter-until",
                  "read-as-egress", "egress-policy-bypass", "snippet-split", "evidence-truncate", "evidence-stale",
-                 "evidence-invalid"}
+                 "evidence-invalid", "missing-index-admitted"}
 
 P == INSTANCE ReadPaging
 S == INSTANCE SearchSource
@@ -262,8 +262,11 @@ Init == /\ phase = "idle" /\ world = "initial" /\ scan = BlankScan
 Start(c, cfgAllow, fallback) ==
     /\ phase \in {"idle", "hot-miss"}
     /\ req' = Request(c, cfgAllow, fallback) /\ pinned' = Watermarks
-    /\ phase' = IF ~PlanValid(c, cfgAllow) THEN "done" ELSE IF WantsVector(c) THEN "encode" ELSE "scan"
-    /\ result' = IF PlanValid(c, cfgAllow) THEN result ELSE Reply("REJECTED")
+    /\ LET failure == CASE ~PlanValid(c, cfgAllow) -> "REJECTED"
+                          [] Release = 0 /\ Fault # "missing-index-admitted" -> "INDEX_NOT_READY"
+                          [] OTHER -> "none"
+       IN /\ phase' = IF failure # "none" THEN "done" ELSE IF WantsVector(c) THEN "encode" ELSE "scan"
+          /\ result' = IF failure # "none" THEN Reply(failure) ELSE result
     /\ UNCHANGED <<world, scan, modelInput, modelOutput, memo, cursor>>
 ScopeContext == [Primary("scope", 3, FALSE) EXCEPT !.selected = {"bm25"}, !.noRerank = TRUE,
                  !.filter.docs = {"a", "b", "foreign", "no-collection", "no-tags", "before", "until"}]
@@ -278,6 +281,7 @@ Search ==
     \/ Scenario = "egress" /\ Start([SearchContext EXCEPT !.allow = TRUE], TRUE, TRUE)
     \/ Scenario = "chunks" /\ Start([SearchContext EXCEPT !.selected = {"bm25"}, !.k = 1,
                                     !.noRerank = TRUE], FALSE, FALSE)
+    \/ Scenario = "chunks" /\ Release = 0 /\ Start(OnlineContext, FALSE, FALSE)
     \/ Scenario = "scope" /\ (\E caller \in {"alice", "manager"}, kb \in {"library", "annex"} :
                                  Start([ScopeContext EXCEPT !.caller = caller, !.kb = kb], FALSE, FALSE))
     \/ Scenario = "scope" /\ Start([ScopeContext EXCEPT !.caller = "dana", !.filter.collections = {}], FALSE, FALSE)
@@ -476,6 +480,9 @@ BoundedWork == /\ scan.round <= RoundCap /\ Cardinality(scan.ids) <= CandidateCa
                /\ result.code = "OK" => Len(result.hits) <= req.k
                /\ \A d \in Docs : Cardinality({i \in DOMAIN result.hits : Rows[result.hits[i].id].doc = d}) <= MaxHitsPerDoc
 
+UnavailableIndexNotSearched == [][(Search /\ Release = 0 /\ PlanValid(req'.context, req'.configAllow)) =>
+    /\ phase' = "done" /\ result' = Reply("INDEX_NOT_READY") /\ scan' = BlankScan]_vars
+
 ModelEntry == phase # "model" /\ phase' = "model"
 RerankInputSafe == [][ModelEntry =>
     /\ pinned = Watermarks /\ ModelEnabled /\ EgressProofKnown /\ scan.clock < Deadline(req.context)
@@ -652,6 +659,9 @@ NoStaleChunkPageAbort == [][~(phase = "cursor-ready" /\ phase' = "done" /\ world
                             req'.context = cursor.binding.context /\ result'.code = "ABORTED")]_vars
 NoExpiredChunkPage == [][~(phase = "cursor-ready" /\ phase' = "done" /\ world = "expired" /\
                             req'.context = cursor.binding.context /\ result'.code = "ABORTED")]_vars
+IndexNotReady == phase = "idle" /\ Release = 0 /\ Search /\ phase' = "done" /\ result'.code = "INDEX_NOT_READY"
+NoIndexNotReady == [][~(IndexNotReady /\ req'.context.selected = {"bm25"})]_vars
+NoVectorIndexNotReady == [][~(IndexNotReady /\ req'.context.selected = {"dense"})]_vars
 NoEvidenceWithoutIndex == [][~(phase = "idle" /\ phase' = "done" /\ result'.code = "EVIDENCE" /\
                               Release = 0 /\ result'.evidence.source = ChunkRef)]_vars
 NoEvidenceDependencyDenial == [][~(EvidenceCalled(EvidenceRef(Revision("b", 1), <<0, 6>>)) /\ world = "withdraw" /\

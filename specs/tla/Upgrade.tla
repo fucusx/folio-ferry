@@ -3,7 +3,7 @@ EXTENDS Naturals
 
 CONSTANT Fault
 ASSUME Fault \in {"none", "downgrade", "old-commit", "reuse-tag", "unverified-readers",
-                 "early-cleanup", "lost-writes"}
+                 "early-cleanup", "lost-writes", "compatible-legacy-fence", "compatible-old-epoch"}
 
 VARIABLES deploy, nextSeq, job, tag1
 vars == <<deploy, nextSeq, job, tag1>>
@@ -52,8 +52,11 @@ CommitNewFormat ==
     /\ nextSeq' = nextSeq + 1
     /\ UNCHANGED <<job, tag1>>
 
-WriteCompatible ==
-    /\ nextSeq < 2
+\* A compatible payload still comes from a specific writer incarnation.
+WriteCompatible(writer, epoch) ==
+    /\ nextSeq < 2 /\ writer = deploy.writer
+    /\ (epoch = deploy.epoch \/ Fault = "compatible-old-epoch")
+    /\ (writer # 1 \/ deploy.permitOld \/ Fault = "compatible-legacy-fence")
     /\ nextSeq' = nextSeq + 1
     /\ UNCHANGED <<deploy, job, tag1>>
 
@@ -105,7 +108,8 @@ RetireLegacy ==
 
 Next ==
     \/ ExpandSchema \/ StageReader \/ ValidateReader \/ FenceLegacyWorkers \/ RouteNewWriter
-    \/ CommitNewFormat \/ WriteCompatible \/ RollbackWriter \/ ConfirmRetirement \/ RetireLegacy
+    \/ CommitNewFormat \/ RollbackWriter \/ ConfirmRetirement \/ RetireLegacy
+    \/ \E writer \in Writers, epoch \in 1..deploy.epoch : WriteCompatible(writer, epoch)
     \/ Enqueue \/ \E v \in Writers : Acquire(v)
     \/ ReleaseStaleLease \/ CommitWorker
 
@@ -136,6 +140,14 @@ OldLeasesCannotCommit ==
          /\ job.epoch = deploy.epoch /\ (job.writer = 1 => deploy.permitOld)]_vars
 
 RollbackDoesNotDropWrites == [][nextSeq' >= nextSeq /\ (deploy.newOnly => deploy'.newOnly)]_vars
+
+CompatibleWritesUseCurrentWriter == [][\A writer \in Writers, epoch \in 1..deploy.epoch :
+    WriteCompatible(writer, epoch) =>
+        writer = deploy.writer /\ epoch = deploy.epoch /\ (writer # 1 \/ deploy.permitOld)]_vars
+NoFencedLegacyCompatibleWrite == [](~(deploy.schema = "Expanded" /\ deploy.writer = 1 /\ ~deploy.permitOld
+    /\ nextSeq < 2 /\ ~ENABLED WriteCompatible(1, deploy.epoch)))
+NoCompatibleWriteAfterRollback == [][~(deploy.epoch = 3 /\ deploy.writer = 1 /\ deploy.permitOld
+    /\ ~ENABLED WriteCompatible(1, 1) /\ WriteCompatible(1, 3))]_vars
 
 NoSafeRollback == [](~(deploy.epoch = 3 /\ deploy.writer = 1 /\ nextSeq # 0))
 NoNewWorkerCommit == [](~(job.stage = "Done" /\ job.format = 2 /\ job.writer = 2))

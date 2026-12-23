@@ -11,7 +11,12 @@ fault Revocation stale-fence CurrentLeaseActivation
 fault Revocation block-withdraw WithdrawIndependentOfQueue
 fault Publication publish-overflow PublishBackpressure
 fault Revocation invalid-span EvidenceCoordinates
+fault Revocation omit-cleanup DurableMutationBundle
+fault Revocation stale-publication-proof PinnedPublicationAtRelease
 reach Publication NoRawReadBeforeIndex
 reach Revocation NoSearchHit
 reach Revocation NoEvidenceRead
 reach Revocation NoReplayAfterWithdraw
+reach Revocation NoWithdrawCleanupReplay
+reach Revocation NoOldEvidenceDeniedAfterWithdraw
+reach Revocation NoEvidenceCrossesPublish

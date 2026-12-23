@@ -20,6 +20,7 @@ fault MemoryRecallGuard release-forgotten ReleaseContract
 fault MemoryRecallGuard release-revoked-source ReleaseContract
 fault MemoryRecallGuard release-revoked-grant ReleaseContract
 fault MemoryRecallGuard release-stale ReleaseContract
+fault MemoryRecallGuard review-from-slice RankingContract
 fault MemoryRecallGuard release-expired ReleaseContract
 fault MemoryRecallGuard release-disabled-memory ReleaseContract
 reach MemoryRecall NoHistoricalRanking
@@ -45,5 +46,7 @@ reach MemoryRecallGuard NoRevokedAddedSourceGuard
 reach MemoryRecallGuard NoIndependentSourceSurvives
 reach MemoryRecallGuard NoRevokedGrantGuard
 reach MemoryRecallGuard NoReviewGuard
+reach MemoryRecallGuard NoSplitReviewGuard
+reach MemoryRecallGuard NoFreshSplitStale
 reach MemoryRecallGuard NoRetentionGuard
 reach MemoryRecallGuard NoDisableGuard

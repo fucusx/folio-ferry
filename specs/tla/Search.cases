@@ -65,6 +65,9 @@ reach SearchEgress NoLateEgressUnknown
 reach SearchEgress NoLateModelDisabled
 # Active index pages and independent evidence share the frozen UTF-8 read logic.
 base SearchChunks
+fault SearchChunks missing-index-admitted UnavailableIndexNotSearched
+reach SearchChunks NoIndexNotReady
+reach SearchChunks NoVectorIndexNotReady
 fault SearchChunks cursor-generation ChunksBoundAndOrdered
 fault SearchChunks snippet-split SnippetCoordinates
 fault SearchChunks evidence-truncate EvidenceSourceCurrent

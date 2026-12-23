@@ -8,11 +8,11 @@ ASSUME /\ MaxRevisions \in Nat /\ MaxRevisions > 0
        /\ RequestIds \subseteq Nat \ {0} /\ RequestIds # {}
        /\ Fault \in {"none", "omit-receipt", "reuse-key", "stale-cas",
                      "stale-source", "stale-auth", "unknown-auth", "stale-fence",
-                     "block-withdraw", "publish-overflow", "invalid-span"}
+                     "block-withdraw", "publish-overflow", "invalid-span", "omit-cleanup", "stale-publication-proof"}
 
-VARIABLES doc, deltas, audits, receipts, jobs, indexed, gate, pending, reply
+VARIABLES doc, deltas, audits, receipts, jobs, cleanup, indexed, gate, pending, reply
 \* The observation in reply never affects which transition is enabled next.
-ProtocolState == <<doc, deltas, audits, receipts, jobs, indexed, gate, pending>>
+ProtocolState == <<doc, deltas, audits, receipts, jobs, cleanup, indexed, gate, pending>>
 vars == <<ProtocolState, reply>>
 
 Revisions == 1..MaxRevisions
@@ -50,9 +50,10 @@ Snapshot(kind, r, f, span, source, epoch) ==
 NoRead == Snapshot("None", 0, 0, <<>>, 0, 0)
 Response(kind, code, request, seq, artifact, span) ==
     [kind |-> kind, code |-> code, request |-> request, seq |-> seq,
-     artifact |-> artifact, span |-> span]
+     cleanupJob |-> 0, artifact |-> artifact, span |-> span]
 NoReply == Response("None", "None", NoCommand, 0, NoArtifact, <<>>)
-WriteReply(c, code, seq) == Response(c.kind, code, c, seq, NoArtifact, <<>>)
+WriteReply(c, code, seq) == [Response(c.kind, code, c, seq, NoArtifact, <<>>) EXCEPT
+    !.cleanupJob = IF c.kind = "Withdraw" THEN seq ELSE 0]
 ErrorReply(kind, code) == Response(kind, code, NoCommand, 0, NoArtifact, <<>>)
 
 Init ==
@@ -60,7 +61,7 @@ Init ==
     /\ deltas = <<>>
     /\ audits = {}
     /\ receipts = [k \in Keys |-> 0]
-    /\ jobs = [r \in Revisions |-> Job("Absent", 0)]
+    /\ jobs = [r \in Revisions |-> Job("Absent", 0)] /\ cleanup = {}
     /\ indexed = NoArtifact
     /\ gate = [phase |-> "Open", epoch |-> 0, canRead |-> TRUE,
                 canWrite |-> TRUE, canPublish |-> TRUE]
@@ -76,7 +77,7 @@ PutDraft ==
     /\ doc.latest < MaxRevisions
     /\ doc' = [doc EXCEPT !.head = @ + 1, !.latest = @ + 1, !.draft = doc.latest + 1]
     /\ reply' = NoReply
-    /\ UNCHANGED <<deltas, audits, receipts, jobs, indexed, gate, pending>>
+    /\ UNCHANGED <<deltas, audits, receipts, jobs, cleanup, indexed, gate, pending>>
 
 \* Keys are implicitly scoped to one trusted publisher, also namespaced by method.
 CanCommit(c) ==
@@ -96,6 +97,8 @@ Commit(c, sendReply) ==
        /\ audits' = audits \cup {n}
        /\ receipts' = IF Fault = "omit-receipt" THEN receipts ELSE [receipts EXCEPT ![Key(c)] = n]
        /\ jobs' = IF c.kind = "Publish" THEN [jobs EXCEPT ![c.revision] = Job("Queued", 0)] ELSE jobs
+       \* Withdrawal reserves a safety cleanup intent, not a build queue slot.
+       /\ cleanup' = IF c.kind = "Withdraw" /\ Fault # "omit-cleanup" THEN cleanup \cup {n} ELSE cleanup
        /\ reply' = IF sendReply THEN WriteReply(c, "Committed", n) ELSE NoReply
     /\ UNCHANGED <<indexed, gate, pending>>
 
@@ -103,7 +106,7 @@ Commit(c, sendReply) ==
 AbortWrite(c) ==
     /\ CanCommit(c)
     /\ reply' = ErrorReply(c.kind, "Aborted")
-    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, indexed, gate, pending>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, cleanup, indexed, gate, pending>>
 
 ClassifyRetry(c) ==
     /\ PublishAuthorized
@@ -112,7 +115,7 @@ ClassifyRetry(c) ==
        /\ reply' = IF c = deltas[n] \/ Fault = "reuse-key"
                    THEN WriteReply(c, "Replay", n)
                    ELSE ErrorReply(c.kind, "RequestIdReused")
-    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, indexed, gate, pending>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, cleanup, indexed, gate, pending>>
 
 \* Fresh ids are interchangeable within a method; canonicalize their allocation.
 FreshMutation ==
@@ -143,13 +146,13 @@ Claim(r) ==
     /\ jobs[r].fence < MaxFence
     /\ jobs' = [jobs EXCEPT ![r] = Job("Running", jobs[r].fence + 1)]
     /\ reply' = NoReply
-    /\ UNCHANGED <<doc, deltas, audits, receipts, indexed, gate, pending>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, cleanup, indexed, gate, pending>>
 
 Expire(r) ==
     /\ jobs[r].phase = "Running"
     /\ jobs' = [jobs EXCEPT ![r].phase = "Expired"]
     /\ reply' = NoReply
-    /\ UNCHANGED <<doc, deltas, audits, receipts, indexed, gate, pending>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, cleanup, indexed, gate, pending>>
 
 Activate(r, f) ==
     /\ PublishAuthorized /\ doc.published = r
@@ -158,14 +161,14 @@ Activate(r, f) ==
     /\ indexed' = Artifact(r, f)
     /\ jobs' = [jobs EXCEPT ![r].phase = "Done"]
     /\ reply' = NoReply
-    /\ UNCHANGED <<doc, deltas, audits, receipts, gate, pending>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, cleanup, gate, pending>>
 
 Retire(r) ==
     /\ r # doc.published
     /\ jobs[r].phase \in {"Queued", "Running", "Expired"}
     /\ jobs' = [jobs EXCEPT ![r].phase = "Retired"]
     /\ reply' = NoReply
-    /\ UNCHANGED <<doc, deltas, audits, receipts, indexed, gate, pending>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, cleanup, indexed, gate, pending>>
 
 BuildStep == \E r \in Revisions :
     \/ Claim(r) \/ Expire(r) \/ Retire(r)
@@ -176,25 +179,25 @@ CloseGate ==
     /\ gate.phase = "Open" /\ gate.epoch < MaxEpoch
     /\ gate' = [gate EXCEPT !.phase = "Closed", !.epoch = @ + 1]
     /\ reply' = NoReply
-    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, indexed, pending>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, cleanup, indexed, pending>>
 
 ApplyPolicy(permission) ==
     /\ gate.phase = "Closed"
     /\ gate' = [gate EXCEPT ![permission] = ~@, !.phase = "Applied"]
     /\ reply' = NoReply
-    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, indexed, pending>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, cleanup, indexed, pending>>
 
 OpenGate ==
     /\ gate.phase = "Applied"
     /\ gate' = [gate EXCEPT !.phase = "Open"]
     /\ reply' = NoReply
-    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, indexed, pending>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, cleanup, indexed, pending>>
 
 StartRead(kind, r, f, span) ==
     /\ gate.phase = "Open" /\ pending = NoRead /\ r \in Revisions
     /\ pending' = Snapshot(kind, r, f, span, doc.published, gate.epoch)
     /\ reply' = NoReply
-    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, indexed, gate>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, cleanup, indexed, gate>>
 
 StartReadStep ==
     \/ StartRead("GetDocument", doc.published, 0, <<>>)
@@ -206,7 +209,7 @@ CheckPermission ==
     /\ \E p \in {IF gate.canRead THEN "Allow" ELSE "Deny", "Unknown"} :
            pending' = [pending EXCEPT !.proof = p]
     /\ reply' = NoReply
-    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, indexed, gate>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, cleanup, indexed, gate>>
 
 CurrentArtifact(p) == p.kind # "Search" \/ Artifact(p.revision, p.fence) = indexed
 ValidSpan(p) == IF p.kind = "GetDocument" THEN p.span = <<>> ELSE ValidRange(p.span)
@@ -215,6 +218,7 @@ MayRelease ==
     /\ pending.proof = "Allow" \/ (Fault = "unknown-auth" /\ pending.proof = "Unknown")
     /\ gate.phase = "Open"
     /\ (Fault = "stale-auth" \/ (gate.canRead /\ pending.epoch = gate.epoch))
+    /\ (pending.publishedAtStart = doc.published \/ Fault \in {"stale-source", "stale-publication-proof"})
     /\ pending.revision = (IF Fault = "stale-source" THEN pending.publishedAtStart ELSE doc.published)
     /\ CurrentArtifact(pending)
     /\ ValidSpan(pending) \/ Fault = "invalid-span"
@@ -227,7 +231,7 @@ FinishRead ==
                               Artifact(pending.revision, pending.fence), pending.span)
                 ELSE ErrorReply(pending.kind, "Denied")
     /\ pending' = NoRead
-    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, indexed, gate>>
+    /\ UNCHANGED <<doc, deltas, audits, receipts, jobs, cleanup, indexed, gate>>
 
 Next ==
     \/ PutDraft \/ FreshMutation \/ RetryMutation \/ BuildStep
@@ -243,6 +247,7 @@ TypeOK ==
     /\ audits \subseteq SequenceOrNone \ {0}
     /\ receipts \in [Keys -> SequenceOrNone]
     /\ jobs \in [Revisions -> [phase : JobPhases, fence : Fences]]
+    /\ cleanup \subseteq SequenceOrNone \ {0}
     /\ indexed \in [revision : RevisionOrNone, fence : Fences]
     /\ gate \in [phase : {"Open", "Closed", "Applied"}, epoch : 0..MaxEpoch,
                  canRead : BOOLEAN, canWrite : BOOLEAN, canPublish : BOOLEAN]
@@ -254,7 +259,7 @@ TypeOK ==
 TypedReplies ==
     [][reply' \in [kind : Mutations \cup Reads \cup {"None"},
                    code : {"None", "Committed", "Aborted", "Replay", "RequestIdReused", "Released", "Denied"},
-                   request : CommandType \cup {NoCommand}, seq : SequenceOrNone,
+                   request : CommandType \cup {NoCommand}, seq : SequenceOrNone, cleanupJob : SequenceOrNone,
                    artifact : [revision : RevisionOrNone, fence : Fences], span : Spans]]_vars
 
 HeadsTrackHistory ==
@@ -267,6 +272,7 @@ HeadsTrackHistory ==
 
 DurableMutationBundle ==
     /\ audits = DOMAIN deltas
+    /\ cleanup = {i \in DOMAIN deltas : deltas[i].kind = "Withdraw"}
     /\ \A i \in DOMAIN deltas : receipts[Key(deltas[i])] = i
     /\ \A k \in Keys : receipts[k] = 0 \/
            (receipts[k] \in DOMAIN deltas /\ Key(deltas[receipts[k]]) = k)
@@ -282,14 +288,16 @@ ReviewedVersion ==
 
 WriteWithoutCommitIsInert ==
     [][reply'.code \in {"Replay", "Aborted", "RequestIdReused"} =>
-       UNCHANGED <<doc, deltas, audits, receipts, jobs, indexed>>]_vars
+       UNCHANGED <<doc, deltas, audits, receipts, jobs, cleanup, indexed>>]_vars
 
 ReplayMatchesOriginal ==
     [][reply'.code = "Replay" =>
        /\ PublishAuthorized
        /\ reply'.seq \in DOMAIN deltas
        /\ reply'.request = deltas[reply'.seq]
-       /\ receipts[Key(reply'.request)] = reply'.seq]_vars
+       /\ receipts[Key(reply'.request)] = reply'.seq
+       /\ IF reply'.kind = "Withdraw" THEN reply'.cleanupJob = reply'.seq /\ reply'.cleanupJob \in cleanup
+          ELSE reply'.cleanupJob = 0]_vars
 
 WithdrawIndependentOfQueue ==
     (PublishAuthorized /\ QueueFull /\ doc.published # 0) =>
@@ -318,6 +326,10 @@ AuthorizedAtRelease ==
        /\ gate.phase = "Open" /\ gate.canRead
        /\ pending.proof = "Allow" /\ pending.epoch = gate.epoch]_vars
 
+PinnedPublicationAtRelease ==
+    [][reply'.code = "Released" /\ reply'.artifact.revision = doc.published =>
+        pending.publishedAtStart = doc.published]_vars
+
 EvidenceCoordinates ==
     [][reply'.code = "Released" /\ reply'.kind \in {"Search", "GetEvidence"} =>
        /\ ValidRange(reply'.span)
@@ -333,4 +345,14 @@ NoEvidenceRead ==
     [][~(reply'.kind = "GetEvidence" /\ reply'.code = "Released" /\ reply'.span = <<3, 9>>)]_vars
 NoReplayAfterWithdraw ==
     [][~(reply'.kind = "Publish" /\ reply'.code = "Replay" /\ doc.published = 0)]_vars
+NoWithdrawCleanupReplay ==
+    [][~(reply'.kind = "Withdraw" /\ reply'.code = "Replay" /\ doc.published = 0 /\
+        indexed.revision = reply'.request.revision /\ cleanup = {reply'.cleanupJob})]_vars
+NoOldEvidenceDeniedAfterWithdraw ==
+    [][~(reply'.kind = "GetEvidence" /\ reply'.code = "Denied" /\ doc.published = 0 /\
+        pending.proof = "Allow" /\ pending.publishedAtStart = indexed.revision /\ indexed.revision # 0)]_vars
+NoEvidenceCrossesPublish ==
+    [][~(reply'.kind = "GetEvidence" /\ reply'.code = "Denied" /\ pending.proof = "Allow" /\
+        pending.publishedAtStart = 0 /\ pending.revision = doc.published /\ doc.published # 0 /\
+        pending.epoch = gate.epoch /\ gate.phase = "Open" /\ gate.canRead /\ ValidSpan(pending))]_vars
 =============================================================================

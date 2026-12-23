@@ -101,6 +101,7 @@ AppendRequests ==
 (* A committed chunk stores request and original acknowledgement; its immutable
    staging key is represented by the receipt's position in the parts sequence. *)
 AppendUpload(ctx, u, key, req) ==
+    /\ enabled \/ Fault = "append-disabled"
     /\ OpenAt(ctx, u, req.expected) /\ key = Len(parts) + 1 /\ key <= 2
     /\ (req.part = session.head.nextPart \/ Fault = "skip-part")
     /\ req.digest = PartDigest(req.bytes) /\ Size(req.bytes) \in 1..Limits.part
@@ -167,7 +168,10 @@ LoseStagedBytes ==
     /\ stored' = EmptyStorage
     /\ UNCHANGED <<session, parts, object, expired, enabled, targetState, job, doc, manual>>
 DisableUploads ==
-    /\ Scenario = "validation" /\ State = "open" /\ enabled /\ enabled' = FALSE
+    /\ enabled /\ ~expired
+    /\ IF Scenario = "validation" THEN State = "open"
+       ELSE Scenario = "new" /\ State = "complete" /\ job.state \in {"none", "pending"}
+    /\ enabled' = FALSE
     /\ UNCHANGED <<session, parts, stored, object, expired, targetState, job, doc, manual>>
 
 ExactObject(ref) == object.present /\ ref = object.ref /\ ref = AsBlob(object.bytes)
@@ -175,6 +179,7 @@ TargetMatches(k, p, target, e) ==
     /\ k = Owner.kb /\ p = Parent /\ e = doc.version
     /\ IF target = "new" THEN doc.version = 0 ELSE target = DocId /\ doc.version > 0
 ImportDocument(ctx, p, target, e, ref) ==
+    /\ enabled \/ Fault = "import-disabled"
     /\ AtSession(ctx, UploadId) /\ State = "complete" /\ ~expired
     /\ job = NoJob /\ ExactObject(ref) /\ TargetWritable /\ TargetMatches(ctx.kb, p, target, e)
     /\ job' = [state |-> "pending", ref |-> ref, target |-> target, parent |-> p, expected |-> e,
@@ -200,6 +205,7 @@ PutDraft ==
     /\ UNCHANGED <<session, parts, stored, object, expired, enabled, targetState, job>>
 
 ImportMaySave ==
+    /\ enabled \/ Fault = "late-disabled-import"
     /\ ExactObject(job.ref) /\ job.binding = session.binding /\ job.config = TargetConfig
     /\ (TargetWritable \/ (Fault = "skip-parent-recheck" /\ targetState = "removed"))
     /\ LET expected == IF Fault = "ignore-import-version" THEN doc.version ELSE job.expected
@@ -274,15 +280,16 @@ FinishedObjectImmutable == [][State = "complete" =>
        ELSE ~object.present \/ (expired /\ job.state # "pending")]_vars
 ClosedUploadStep == State \in {"aborted", "expired"} => UNCHANGED <<session, parts, object>>
 TerminalUploadIsClosed == [][ClosedUploadStep]_vars
+UploadAppendEnabled == [][Len(parts') > Len(parts) => enabled]_vars
 PinProtectsObject == job.state = "pending" => ExactObject(job.ref)
 ImportAdmission == [][job = NoJob /\ job' # NoJob =>
-    /\ State = "complete" /\ ~expired /\ object.present /\ job'.ref = object.ref
+    /\ enabled /\ State = "complete" /\ ~expired /\ object.present /\ job'.ref = object.ref
     /\ job'.binding = Owner /\ targetState \notin {"removed", "revoked"}
     /\ job'.parent = Parent /\ job'.expected = doc.version /\ job'.config = TargetConfig
     /\ IF doc.version = 0 THEN job'.target = "new" ELSE job'.target = DocId]_vars
 ImportCommitStep == job.state = "pending" /\ job'.state # "pending" =>
     IF job'.state = "succeeded" THEN
-       /\ job.expected = doc.version /\ targetState \notin {"removed", "revoked"}
+       /\ enabled /\ job.expected = doc.version /\ targetState \notin {"removed", "revoked"}
        /\ job.config = TargetConfig /\ object.present /\ object.ref = job.ref
        /\ doc'.version = doc.version + 1 /\ doc'.draft = Len(doc.revisions) + 1
        /\ doc'.revisions = Append(doc.revisions, "parsed") /\ doc'.published = doc.published
@@ -300,6 +307,14 @@ NoImportOutdatedConfig == [](~(job.state = "stale" /\ targetState = "reconfigure
 NoReconnectAfterUploadsDisabled == [](~(State = "open" /\ ~enabled /\ Len(parts) = 1 /\
     GetUpload(Owner, UploadId) = <<Header("open", 2, 2, 1)>> /\
     GetUpload(Ctx("owner", "d2", "kb1"), UploadId) = <<>>))
+NoDisabledAbortWithoutAppend == [][~(State = "open" /\ session'.head.state = "aborted" /\ ~enabled /\
+    Len(parts) = 1 /\ session.declaration = ValidDeclaration /\ ~expired /\
+    ~ENABLED AppendUpload(Owner, UploadId, 2, ExpectedAppend(2)))]_vars
+NoDisabledImportAdmission == [](~(State = "complete" /\ ~enabled /\ ~expired /\ job = NoJob /\
+    ExactObject(object.ref) /\ TargetWritable /\ doc = NoDoc /\
+    ~ENABLED ImportDocument(Owner, Parent, "new", 0, object.ref)))
+NoDisabledPendingImportRejected == [][~(job.state = "pending" /\ job'.state = "stale" /\ ~enabled /\
+    targetState = "ready" /\ ExactObject(job.ref) /\ job.expected = doc.version /\ doc' = doc)]_vars
 NoExpiredUploadRead == [](~(State = "expired" /\ Len(parts) = 1 /\
     GetUpload(Owner, UploadId) = <<Header("expired", 3, 2, 1)>>))
 NoAbortCleanup == [](~(State = "aborted" /\ Len(parts) > 0 /\ ~stored.present))

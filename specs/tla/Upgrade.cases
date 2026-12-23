@@ -5,6 +5,10 @@ fault Upgrade reuse-tag ReservedTagsNeverReused
 fault Upgrade unverified-readers VersionSafeWriter
 fault Upgrade early-cleanup CleanUpAfterDrain
 fault Upgrade lost-writes RollbackDoesNotDropWrites
+fault Upgrade compatible-legacy-fence CompatibleWritesUseCurrentWriter
+fault Upgrade compatible-old-epoch CompatibleWritesUseCurrentWriter
+reach Upgrade NoFencedLegacyCompatibleWrite
+reach Upgrade NoCompatibleWriteAfterRollback
 reach Upgrade NoSafeRollback
 reach Upgrade NoNewWorkerCommit
 reach Upgrade NoLegacyRetirement

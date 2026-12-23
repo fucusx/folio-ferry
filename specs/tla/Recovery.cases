@@ -1,8 +1,12 @@
 base Recovery
 base RecoveryPolicy
+fault Recovery commit-without-intent CommitHasIndependentIntent
+fault Recovery ignore-outstanding-intent CompleteRecovery
 fault Recovery ack-before-journal AckHasIndependentRecord
 fault Recovery skip-gap CompleteRecovery
 fault RecoveryPolicy premature-open CompleteRecovery
 fault RecoveryPolicy old-incarnation CurrentServingIncarnation
 reach Recovery NoRecoveredHistoricalDenial
+reach Recovery NoUnacknowledgedForgetDenied
+reach Recovery NoUnresolvedForgetRemainsClosed
 reach RecoveryPolicy NoRecoveredRestriction

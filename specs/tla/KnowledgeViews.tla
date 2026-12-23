@@ -8,7 +8,8 @@ ASSUME Fault \in {"none", "late-build", "discard-active", "lose-unquoted", "stal
                  "hidden-bridge", "dangling-edges", "overwrite-hidden", "stale-wiki-page", "stale-build-cas",
                  "internal-state", "page-before-auth", "reverse-tie", "list-without-publish", "fresh-fallback",
                  "trust-anchor", "graph-trust-anchor", "graph-fresh-fallback", "wiki-unbound", "wiki-section-cursor",
-                 "graph-ignore-edge-bytes", "graph-hidden-partial"}
+                 "graph-ignore-edge-bytes", "graph-hidden-partial", "hide-compatible-view", "list-old-release-active",
+                 "slot-as-generation-id"}
 Target == IF Scenario \in {"graph", "index"} THEN Scenario ELSE "wiki"
 MaxAttempts == IF Scenario \in {"wiki", "list"} THEN 1 ELSE 2
 
@@ -31,6 +32,7 @@ B == <<"extra", 1>>
 F == <<"foreign", 1>>
 Seqs == 1..2
 GenerationKeys == 0..2
+GenerationId(slot) == 2 * slot
 Sections == <<"intro", "details">>
 Nodes == {1, 2, 3, 4}
 Edge(src, dst, predicate) == [src |-> src, dst |-> dst, predicate |-> predicate]
@@ -46,11 +48,14 @@ Published(d) == CASE d = "anchor" /\ world = "anchor-withdraw" -> 0
                      [] d = "extra" /\ world = "replace" -> 2
                      [] OTHER -> 1
 AnchorHead == IF world \in {"anchor-head", "anchor-withdraw"} THEN 2 ELSE 1
-Config == IF world = "config" THEN 2 ELSE 1
+Config == IF world \in {"hot-config", "cutover"} THEN 2 ELSE 1
+(* The old slot is retained for history after cutover. Copying valid views
+   into the new release is checked by Migration and EngineComposition. *)
+PhysicalRelease == IF world = "cutover" THEN 2 ELSE 1
 Epoch == IF world \in {"revoked", "reader-denied", "unknown", "hidden-item", "hidden-edge", "policy"} THEN 2 ELSE 1
 Now == IF world = "expired" THEN 2 ELSE 0
 Content == IF world \in {"replace", "withdraw", "anchor-withdraw"} THEN 2 ELSE 1
-Stamp == <<Config, Epoch, Content>>
+Stamp == <<Config, PhysicalRelease, Epoch, Content>>
 Known == world # "unknown"
 Enabled == world # "disabled"
 ModelAllowed(t) == t = "index" \/ world # "model-off"
@@ -63,7 +68,7 @@ Live(c, sources) == \A s \in sources : s # F /\ Published(s[1]) = s[2] /\ ReadAl
    ledger is what was actually read, which need not equal the output citations.
    Both products cite A only; a generated product can still depend on B. *)
 Citations == {A}
-BlankGeneration == [kind |-> "none", status |-> "unused", config |-> 0, head |-> 0, expected |-> 0,
+BlankGeneration == [kind |-> "none", status |-> "unused", config |-> 0, release |-> 0, head |-> 0, expected |-> 0,
                     planned |-> {}, readLedger |-> {}, manifest |-> {}, lease |-> 0,
                     leaseEpoch |-> 0, shape |-> "valid"]
 BlankTicket == P!PageCursor(<<>>, 0, 0)
@@ -93,10 +98,10 @@ Reserve(r) ==
        ELSE /\ ModelAllowed(Target) /\ (Target # "index" \/ r.additional = {})
     /\ latest' = latest + 1
     /\ generations' = [generations EXCEPT ![latest'] =
-         [kind |-> r.kind, status |-> "building", config |-> r.cfg, head |-> r.head,
+         [kind |-> r.kind, status |-> "building", config |-> r.cfg, release |-> PhysicalRelease, head |-> r.head,
           planned |-> Sources(r), readLedger |-> {}, manifest |-> ManifestFor(r), expected |-> r.expected,
           lease |-> 1, leaseEpoch |-> 1, shape |-> r.shape]]
-    /\ output' = [Reply("ACCEPTED") EXCEPT !.gen = latest']
+    /\ output' = [Reply("ACCEPTED") EXCEPT !.gen = GenerationId(latest')]
     /\ UNCHANGED <<active, world, pending, wikiCursor, listCursor>>
 Compile(t, r) == t = Target /\ r.kind = "compile" /\ Reserve(r)
 AutoCompile(t) == t = "wiki" /\ t = Target /\ latest = 0 /\ world = "publish-trigger"
@@ -105,7 +110,8 @@ PutWiki(r) == Target = "wiki" /\ r.kind = "manual" /\ Reserve(r)
 PutGraph(r) == Target = "graph" /\ r.kind = "manual" /\ Reserve(r)
 
 CurrentLease(g) == g.lease = g.leaseEpoch
-CanAssemble(g) == /\ Enabled /\ g.config = Config /\ CurrentLease(g) /\ MayPublish("worker")
+CanAssemble(g) == /\ Enabled /\ g.config = Config /\ g.release = PhysicalRelease
+                  /\ CurrentLease(g) /\ MayPublish("worker")
                   /\ Live("worker", g.planned) /\ (g.kind = "manual" \/ ModelAllowed(Target))
 Assemble(s) == LET g == generations[s] IN
     /\ pending = BlankQuery /\ g.status = "building" /\ CanAssemble(g)
@@ -142,16 +148,18 @@ Activate(s) == LET g == generations[s] IN
    inputs, not executable builds. Public states do not expose assembly. *)
 PublicState(status, inSlot) == IF inSlot THEN "GEN_ACTIVE" ELSE
     CASE status \in {"building", "ready"} -> "GEN_BUILDING"
-      [] status = "obsolete" -> "GEN_OBSOLETE"
+      [] status \in {"active", "obsolete"} -> "GEN_OBSOLETE"
       [] status = "failed" -> "GEN_FAILED"
       [] status = "cancelled" -> "GEN_CANCELLED"
       [] OTHER -> "GEN_UNSPECIFIED"
-Meta(id, s, t, sources, status, inSlot) ==
-    [id |-> id, seq |-> s, target |-> t, sources |-> sources, status |-> status, inSlot |-> inSlot]
+Meta(id, s, t, sources, status, release, inSlot) ==
+    [id |-> id, seq |-> s, target |-> t, sources |-> sources, status |-> status,
+     release |-> release, inSlot |-> inSlot]
 GenerationRows ==
-    [s \in 1..latest |-> Meta(2*s, s, Target, generations[s].planned, generations[s].status, active = s)]
-    \o (IF Scenario = "list" THEN <<Meta(1, 1, "index", {A}, "active", TRUE),
-                                      Meta(3, 2, "graph", {A, B}, "failed", FALSE)>> ELSE <<>>)
+    [s \in 1..latest |-> LET g == generations[s] IN
+        Meta(GenerationId(s), s, Target, g.planned, g.status, g.release, active = s)]
+    \o (IF Scenario = "list" THEN <<Meta(1, 1, "index", {A}, "active", 1, TRUE),
+                                      Meta(3, 2, "graph", {A, B}, "failed", 1, FALSE)>> ELSE <<>>)
 Precedes(a, b) == a.seq > b.seq \/ (a.seq = b.seq /\ a.id < b.id)
 Before(a, b) == IF Fault = "reverse-tie" /\ a.seq = b.seq THEN a.id > b.id ELSE Precedes(a, b)
 OrderedRows(rows) == [i \in DOMAIN rows |-> CHOOSE r \in Items(rows) :
@@ -165,8 +173,10 @@ ListSlice(c, t, after) == LET rows == IF Fault = "page-before-auth" THEN ListCan
                                       IF Scenario = "list" THEN 1 ELSE 2, 2)
 ListReply(rows, more) == [Reply("GENERATIONS") EXCEPT !.ids = [i \in DOMAIN rows |-> rows[i].id],
     !.seqs = [i \in DOMAIN rows |-> rows[i].seq], !.sources = [i \in DOMAIN rows |-> rows[i].sources],
-    !.states = [i \in DOMAIN rows |-> IF Fault = "internal-state" THEN rows[i].status
-                                      ELSE PublicState(rows[i].status, rows[i].inSlot)], !.nextPage = more]
+    !.states = [i \in DOMAIN rows |-> LET r == rows[i] IN
+        IF Fault = "internal-state" THEN r.status
+        ELSE PublicState(r.status, r.inSlot /\ (r.release = PhysicalRelease \/ Fault = "list-old-release-active"))],
+    !.nextPage = more]
 ObserveGenerations(c, t, continuation) == /\ pending = BlankQuery
     /\ LET binding == ListBinding(c, t)
            valid == ~continuation \/ P!PageCursorValid(listCursor, binding, Now)
@@ -179,10 +189,15 @@ ObserveGenerations(c, t, continuation) == /\ pending = BlankQuery
                            ELSE listCursor
     /\ UNCHANGED <<latest, generations, active, world, pending, wikiCursor>>
 
-Requested(id) == IF id = 0 \/ Fault \in {"fresh-fallback", "graph-fresh-fallback"} THEN active ELSE id
+Requested(id) ==
+    IF id = 0 \/ Fault \in {"fresh-fallback", "graph-fresh-fallback"} THEN active
+    ELSE IF Fault = "slot-as-generation-id" THEN IF id \in GenerationKeys THEN id ELSE 0
+    ELSE LET matches == {s \in 1..latest : GenerationId(s) = id} IN
+         IF matches = {} THEN 0 ELSE CHOOSE s \in matches : TRUE
 AnchorMatches(anchor) == anchor = A /\ Published(A[1]) = A[2]
 Readable(c, id) == /\ id # 0 /\ id = active /\ Enabled /\ Known
-    /\ generations[id].config = Config /\ Live(c, generations[id].manifest)
+    /\ generations[id].release = PhysicalRelease /\ Live(c, generations[id].manifest)
+    /\ (Fault # "hide-compatible-view" \/ generations[id].config = Config)
 CanStart(q) == pending = BlankQuery /\ q.gen \in GenerationKeys
 BeginRead(q) ==
     /\ CanStart(q)
@@ -198,7 +213,7 @@ ContinueWiki(c, delegation, generation, anchor, section) ==
                  !.gen = wikiCursor.binding[6], !.requested = generation, !.anchor = anchor,
                  !.section = section, !.stamp = Stamp] IN
       /\ Target = "wiki" /\ wikiCursor # BlankTicket /\ BeginRead(q)
-WikiCursorValid(q) == /\ q.requested \in {0, q.gen}
+WikiCursorValid(q) == /\ q.requested \in {0, GenerationId(q.gen)}
     /\ P!PageCursorValid(wikiCursor, WikiBinding(q, Stamp, active), Now)
 WikiPage(q) == LET rows == IF q.section = 0 THEN Sections ELSE <<Sections[q.section]>> IN
     P!PageSlice(rows, [i \in DOMAIN rows |-> 1], IF q.method = "wiki-page" THEN wikiCursor.after ELSE 0, 1, 1)
@@ -212,7 +227,7 @@ WikiResult(q) ==
     IN IF continuing /\ q.section # 0 /\ Fault # "wiki-section-cursor" THEN Reply("INVALID_ARGUMENT")
        ELSE IF ~ok THEN Reply(IF continuing THEN "ABORTED" ELSE "NO_VIEW")
        ELSE IF page.oversized THEN Reply("RESOURCE_EXHAUSTED")
-       ELSE [Reply("WIKI") EXCEPT !.gen = q.gen, !.sections = page.items, !.nextPage = page.more]
+       ELSE [Reply("WIKI") EXCEPT !.gen = GenerationId(q.gen), !.sections = page.items, !.nextPage = page.more]
 
 (* The item-evidence proof is an additional boundary, independent of the
    whole-generation ACL (e.g. a node whose evidence can no longer be attested).
@@ -260,7 +275,7 @@ GraphResult(q) ==
                                 LAMBDA i : {es[i].src, es[i].dst} \subseteq Items(nodes))
           edgeBudget == IF Fault = "graph-ignore-edge-bytes" THEN q.budget ELSE q.budget - Bytes(nodes, NodeBytes)
           takeEdges == P!PageSlice(eligible, [i \in DOMAIN eligible |-> EdgeBytes[eligible[i]]], 0, 3, edgeBudget)
-      IN [Reply("GRAPH") EXCEPT !.gen = q.gen, !.nodes = nodes, !.edges = takeEdges.items,
+      IN [Reply("GRAPH") EXCEPT !.gen = GenerationId(q.gen), !.nodes = nodes, !.edges = takeEdges.items,
           !.partial = Len(all) > Len(nodes) \/ Len(eligible) > Len(takeEdges.items) \/
                       (Fault = "graph-hidden-partial" /\ world \in {"hidden-item", "hidden-edge"})]
 ExploreGraph(c, gen, anchor, node, hops, limit, predicates, budget) ==
@@ -281,20 +296,22 @@ ChangeWorld ==
                      [] Scenario = "list" -> IF latest # 0 THEN {"revoked", "expired"} ELSE {}
                      [] latest = 0 -> {"model-off", "disabled"} \cup (IF Scenario = "wiki" THEN {"publish-trigger"} ELSE {})
                      [] Scenario = "ordering" -> {"reader-denied"}
-                     [] OTHER -> {"withdraw", "replace", "reader-denied", "revoked", "unknown", "config",
+                     [] OTHER -> {"withdraw", "replace", "reader-denied", "revoked", "unknown",
                                   "anchor-head", "anchor-withdraw"}
+                           \cup (IF active # 0 THEN {"hot-config", "cutover"} ELSE {})
                            \cup (IF Target = "graph" /\ active # 0 THEN {"hidden-item", "hidden-edge"} ELSE {})
     /\ UNCHANGED <<latest, generations, active, pending, wikiCursor, listCursor, output>>
 Variants(r) == {r, [r EXCEPT !.head = 0], [r EXCEPT !.cfg = 0], [r EXCEPT !.anchor = <<"anchor", 2>>]}
-FreshSelectors == {<<0, A>>} \cup (IF active = 0 THEN {} ELSE {<<0, <<"anchor", 2>>>>, <<0, F>>, <<active, A>>})
-    \cup {<<s, A>> : s \in 1..latest}
+FreshSelectors == {<<0, A>>} \cup (IF active = 0 THEN {} ELSE {<<0, <<"anchor", 2>>>>, <<0, F>>})
+    \cup {<<GenerationId(s), A>> : s \in 1..latest}
 ListRequests == IF Scenario = "list" THEN
     {<<"editor", "all", FALSE>>, <<"editor", "wiki", FALSE>>, <<"editor", "graph", FALSE>>,
      <<"reader", "all", FALSE>>} \cup
     (IF listCursor # BlankTicket THEN {<<"editor", "all", TRUE>>, <<"editor", "wiki", TRUE>>} ELSE {})
     ELSE {<<"editor", Target, FALSE>>}
 WikiContinuationInputs == {<<"reader", "direct", 0, A, 0>>, <<"editor", "direct", 0, A, 0>>,
-    <<"reader", "delegated", 0, A, 0>>, <<"reader", "direct", 3 - active, A, 0>>,
+    <<"reader", "direct", GenerationId(active), A, 0>>,
+    <<"reader", "delegated", 0, A, 0>>, <<"reader", "direct", GenerationId(3 - active), A, 0>>,
     <<"reader", "direct", 0, F, 0>>, <<"reader", "direct", 0, A, 2>>}
 GraphInputs == {<<0, 1, 2, {}, 32>>, <<1, 2, 4, {}, 32>>, <<1, 2, 2, {"a"}, 32>>, <<2, 1, 4, {}, 32>>,
                  <<1, 3, 4, {}, 32>>, <<1, 2, 4, {}, 16>>, <<1, 2, 4, {}, 10>>}
@@ -332,7 +349,8 @@ GraphIntegrity == Target = "graph" => \A s \in Seqs : generations[s].status \in 
 ActivationFresh == [][(active' # active /\ active' # 0) =>
     LET g == generations[active'] IN
       /\ active' = latest /\ g.status = "ready" /\ g.lease = g.leaseEpoch
-      /\ Enabled /\ g.config = Config /\ MayPublish("worker") /\ Live("worker", g.readLedger)
+      /\ Enabled /\ g.config = Config /\ g.release = PhysicalRelease
+      /\ MayPublish("worker") /\ Live("worker", g.readLedger)
       /\ g.kind = "manual" \/ ModelAllowed(Target)]_vars
 AttemptKeepsActive == [][((\E s \in Seqs : generations[s].status \in {"building", "ready"} /\
                              generations'[s].status \in {"failed", "cancelled"}) => active' = active)]_vars
@@ -361,12 +379,17 @@ GenerationListVisible == [][\A req \in ListRequests :
     /\ \A i \in DOMAIN rows :
           /\ output'.ids[i] = rows[i].id /\ output'.seqs[i] = rows[i].seq
           /\ output'.sources[i] = rows[i].sources
-          /\ output'.states[i] = PublicState(rows[i].status, rows[i].inSlot)]_vars
+          /\ output'.states[i] = PublicState(rows[i].status, rows[i].inSlot /\ rows[i].release = PhysicalRelease)]_vars
 ViewReleased == pending # BlankQuery /\ pending' = BlankQuery /\ output'.code \in {"WIKI", "GRAPH"}
 ViewReadsActualSources == [][ViewReleased =>
-    /\ output'.gen = active /\ active # 0 /\ Enabled /\ Known /\ pending.stamp = Stamp
-    /\ generations[active].config = Config /\ Live(pending.caller, generations[active].readLedger)
+    /\ output'.gen = GenerationId(active) /\ active # 0 /\ Enabled /\ Known /\ pending.stamp = Stamp
+    /\ generations[active].release = PhysicalRelease /\ Live(pending.caller, generations[active].readLedger)
     /\ pending.method = "wiki-page" => WikiCursorValid(pending)]_vars
+FreshCompatibleRead == world = "hot-config" /\ pending.method \in {"wiki", "graph"} /\ pending' = BlankQuery
+    /\ pending.gen = active /\ active # 0 /\ pending.anchor = A /\ pending.requested \in {0, GenerationId(active)}
+    /\ pending.stamp = Stamp /\ generations[active].config # Config
+CompatibleViewRemainsReadable == [][FreshCompatibleRead =>
+    output'.code = (IF pending.method = "wiki" THEN "WIKI" ELSE "GRAPH")]_vars
 ViewSelectionSafe == [][ViewReleased =>
     /\ AnchorMatches(pending.anchor)
     /\ pending.requested \in {0, output'.gen}]_vars
@@ -412,7 +435,7 @@ WikiContinuing == pending.method = "wiki-page" /\ pending' = BlankQuery
 NoStaleWikiContinuation == [][~(WikiContinuing /\ active > pending.gen /\ output'.code = "ABORTED")]_vars
 NoWrongWikiCaller == [][~(WikiContinuing /\ pending.caller = "editor" /\ output'.code = "ABORTED")]_vars
 NoWrongWikiDelegation == [][~(WikiContinuing /\ pending.delegation = "delegated" /\ output'.code = "ABORTED")]_vars
-NoWrongWikiQuery == [][~(WikiContinuing /\ pending.requested # 0 /\ pending.requested # pending.gen /\
+NoWrongWikiQuery == [][~(WikiContinuing /\ pending.requested # 0 /\ pending.requested # GenerationId(pending.gen) /\
     output'.code = "ABORTED")]_vars
 NoWrongWikiAnchor == [][~(WikiContinuing /\ pending.anchor = F /\ output'.code = "ABORTED")]_vars
 NoExpiredWikiContinuation == [][~(WikiContinuing /\ world = "expired" /\ output'.code = "ABORTED")]_vars
@@ -420,8 +443,21 @@ NoEpochWikiContinuation == [][~(WikiContinuing /\ world = "policy" /\ pending.st
     output'.code = "ABORTED")]_vars
 NoWikiSectionAndCursor == [][~(WikiContinuing /\ pending.section = 2 /\ output'.code = "INVALID_ARGUMENT")]_vars
 FreshDenied(method) == pending.method = method /\ pending' = BlankQuery /\ output'.code = "NO_VIEW" /\ active # 0
-NoOldFreshWiki == [][~(FreshDenied("wiki") /\ active = 2 /\ pending.requested = 1 /\ pending.anchor = A)]_vars
-NoOldFreshGraph == [][~(FreshDenied("graph") /\ active = 2 /\ pending.requested = 1 /\ pending.anchor = A)]_vars
+NoCompatibleWikiDelivery == [][~(FreshCompatibleRead /\ output'.code = "WIKI" /\
+    generations[active].kind = "manual")]_vars
+NoCompatibleGraphDelivery == [][~(FreshCompatibleRead /\ output'.code = "GRAPH" /\
+    generations[active].kind = "manual")]_vars
+NoRetiredWikiListedObsolete == [][~(world = "cutover" /\ active = 1 /\
+    ObserveGenerations("editor", "wiki", FALSE) /\ output'.ids = <<2>> /\ output'.states = <<"GEN_OBSOLETE">>)]_vars
+NoRetiredWikiDenied == [][~(FreshDenied("wiki") /\ world = "cutover" /\ pending.gen = active /\
+    generations[active].release # PhysicalRelease /\ pending.stamp = Stamp /\ pending.anchor = A)]_vars
+NoOldFreshWiki == [][~(FreshDenied("wiki") /\ world = "initial" /\ active = 2 /\
+    pending.requested = 2 /\ pending.anchor = A)]_vars
+NoOldFreshGraph == [][~(FreshDenied("graph") /\ world = "initial" /\ active = 2 /\
+    pending.requested = 2 /\ pending.anchor = A)]_vars
+ExplicitCurrentView == ViewReleased /\ active = 2 /\ pending.requested = 4 /\ output'.gen = 4
+NoExplicitCurrentWiki == [][~(ExplicitCurrentView /\ pending.method = "wiki")]_vars
+NoExplicitCurrentGraph == [][~(ExplicitCurrentView /\ pending.method = "graph")]_vars
 NoMismatchedFreshWiki == [][~(FreshDenied("wiki") /\ pending.anchor = <<"anchor", 2>>)]_vars
 NoMismatchedFreshGraph == [][~(FreshDenied("graph") /\ pending.anchor = F)]_vars
 NoVisibleTraversal == [][~(ViewReleased /\ pending.hops = 2 /\ output'.code = "GRAPH" /\ output'.nodes = <<1, 2, 4, 3>> /\

@@ -16,6 +16,8 @@ NoContinuation == [absent |-> TRUE]
 Job == "history-job"
 Document == "doc"
 CandidateId == "candidate-a"
+EmptyCandidate == [state |-> "ABSENT", version |-> 0, head |-> 0, base |-> 0,
+                   cfg |-> 0, digest |-> None, epoch |-> 0, draft |-> 0]
 Deps == {"source", "transitive-source"}
 Proofs == Deps \cup {"write", "attachment"}
 OriginalBody == "published-original"
@@ -27,6 +29,9 @@ CanReadInputs == source.attachmentRead /\ Deps \subseteq source.dependenciesRead
 CanReview == source.write /\ CanReadInputs
 RunEnabled == plan.requested = "REPARSE_HISTORY" /\ plan.backfillHistory
 Phase == candidate.state
+CurrentInput == OriginalAvailable /\ candidate.digest = source.original /\ candidate.epoch = source.epoch
+PreparedInputs == Phase = "PENDING" /\ candidate.cfg = plan.target /\ candidate.base = doc.published
+    /\ CurrentInput /\ CanReadInputs
 Publication == [revision |-> doc.published, body |-> doc.body]
 PublicViews == [text |-> Publication, wiki |-> Publication, graph |-> Publication,
                 memoryInputs |-> Publication]
@@ -34,8 +39,7 @@ Revisions == {1, 2, 3}
 
 Init ==
     /\ doc = [head |-> 1, published |-> 1, body |-> OriginalBody, draft |-> NoDraft]
-    /\ candidate = [state |-> "ABSENT", version |-> 0, head |-> 0, base |-> 0,
-                     cfg |-> 0, digest |-> None, epoch |-> 0, draft |-> 0]
+    /\ candidate = EmptyCandidate
     /\ quarantine = None
     /\ source = [original |-> "exact", write |-> TRUE, attachmentRead |-> TRUE,
                  dependenciesRead |-> Deps, peerProofs |-> Proofs, epoch |-> 1]
@@ -73,14 +77,19 @@ BuildCandidate ==
     /\ UNCHANGED <<doc, source, plan, failure, audit>>
 
 RecordInputFailure ==
-    /\ RunEnabled /\ plan.status = "BUILDING" /\ Phase = "ABSENT" /\ failure = None
-    /\ ~OriginalAvailable \/ ~CanReadInputs
-    /\ failure' = IF ~OriginalAvailable THEN source.original ELSE "SOURCE_FORBIDDEN"
+    /\ RunEnabled /\ plan.status = "BUILDING" /\ failure = None
+    /\ \/ /\ Phase = "ABSENT" /\ (~OriginalAvailable \/ ~CanReadInputs)
+       \/ /\ Phase = "PENDING" /\ ~PreparedInputs
+    /\ failure' = CASE ~OriginalAvailable -> source.original
+                     [] ~CanReadInputs -> "SOURCE_FORBIDDEN"
+                     [] OTHER -> "SOURCE_STALE"
     /\ plan' = [plan EXCEPT !.status = "FAILED"]
-    /\ UNCHANGED <<doc, candidate, quarantine, source, audit>>
+    /\ candidate' = EmptyCandidate /\ quarantine' = None
+    /\ UNCHANGED <<doc, source, audit>>
 
 ActivateConfig ==
-    /\ plan.status = "BUILDING" /\ failure = None /\ (~RunEnabled \/ Phase = "PENDING")
+    /\ plan.status = "BUILDING" /\ failure = None
+    /\ ~RunEnabled \/ PreparedInputs \/ (Fault = "activate-stale-reparse" /\ Phase = "PENDING")
     /\ plan' = [plan EXCEPT !.active = plan.target, !.status = "SUCCEEDED"]
     /\ UNCHANGED <<doc, candidate, quarantine, source, failure, audit>>
 
@@ -110,7 +119,6 @@ ReplacePublication ==
 Identity(jobId, id) == jobId = Job /\ id = CandidateId
 CurrentPlan == plan.status = "SUCCEEDED" /\ plan.active = candidate.cfg
 CurrentHead == doc.head = candidate.head /\ doc.published = candidate.base
-CurrentInput == OriginalAvailable /\ candidate.digest = source.original /\ candidate.epoch = source.epoch
 Reviewable == Phase = "PENDING" /\ CurrentPlan /\ CurrentHead /\ CurrentInput /\ CanReview
 Summary == [id |-> CandidateId, job |-> Job, document |-> Document, kb |-> "kb",
             version |-> candidate.version, head |-> candidate.head, base |-> candidate.base,
@@ -140,6 +148,7 @@ GetReparseCandidate(jobId, id) ==
 ResolveReparseCandidate(jobId, id, version, expectedHead, decision) ==
     /\ Identity(jobId, id) /\ Phase = "PENDING" /\ version = candidate.version /\ CanReview
     /\ CASE decision = "SKIP" ->
+                /\ plan.status = "SUCCEEDED" \/ Fault = "skip-building"
                 /\ expectedHead = 0
                 /\ candidate' = [candidate EXCEPT !.state = "SKIPPED", !.version = @ + 1]
                 /\ UNCHANGED doc
@@ -270,6 +279,11 @@ CandidateNeverPublished ==
     /\ \A view \in DOMAIN PublicViews : PublicViews[view].body # ParsedBody
     /\ (Phase = "DRAFTED" => candidate.draft \in Revisions)
 
+ActivationUsesRequiredInputs == [][(plan.active' = plan.target /\ plan.active # plan.target /\ RunEnabled) =>
+    /\ Phase = "PENDING" /\ OriginalAvailable /\ CanReadInputs
+    /\ candidate.cfg = plan.target /\ candidate.base = doc.published
+    /\ candidate.digest = source.original /\ candidate.epoch = source.epoch]_vars
+
 ReviewedDraftOnly == [][(candidate'.state = "DRAFTED" /\ Phase # "DRAFTED") =>
     (Phase = "PENDING" /\ CanReview /\ CurrentInput /\ CurrentPlan
      /\ CurrentHead /\ doc.draft = NoDraft /\ Publication' = Publication
@@ -279,7 +293,7 @@ ReviewedDraftOnly == [][(candidate'.state = "DRAFTED" /\ Phase # "DRAFTED") =>
      /\ audit'[Len(audit')].expectedHead = doc.head)]_vars
 
 SkipOnlyCandidate == [][(candidate'.state = "SKIPPED" /\ Phase # "SKIPPED") =>
-    (Phase = "PENDING" /\ CanReview /\ doc' = doc /\ failure' = failure /\ plan' = plan
+    (Phase = "PENDING" /\ plan.status = "SUCCEEDED" /\ CanReview /\ doc' = doc /\ failure' = failure /\ plan' = plan
      /\ quarantine' = None /\ candidate'.version = candidate.version + 1
      /\ audit'[Len(audit')].expectedHead = 0)]_vars
 
@@ -333,5 +347,15 @@ NoRevokedCandidateDetail == [](~(reader.step = "detail" /\ reader.reply = NoDeta
 NoDraftedCandidate == [](~(Phase = "DRAFTED" /\ doc.draft.body = ParsedBody /\ doc.body = OriginalBody))
 NoMissingOriginalFailure == [](~(failure = "MISSING_ORIGINAL" /\ plan.status = "FAILED"))
 NoCandidateDetail == [](GetReparseCandidate(Job, CandidateId) = NoDetail)
-NoSkippedCandidate == [](~(Phase = "SKIPPED" /\ quarantine = None /\ failure = None))
+NoSkippedCandidate == [](~(Phase = "SKIPPED" /\ quarantine = None /\ failure = None /\ plan.status = "SUCCEEDED"))
+NoBuildingSkipBlocked == [](~(Phase = "PENDING" /\ plan.status = "BUILDING" /\ CanReview /\
+    ~ENABLED ResolveReparseCandidate(Job, CandidateId, candidate.version, 0, "SKIP") /\
+    ENABLED ActivateConfig))
+PendingInputFailure == Phase = "PENDING" /\ plan.status = "BUILDING" /\ plan'.status = "FAILED"
+    /\ plan'.active = plan.active /\ quarantine' = None /\ doc' = doc
+NoRevokedPreparedInputFailure == [][~(PendingInputFailure /\ OriginalAvailable /\
+    "transitive-source" \notin source.dependenciesRead /\ failure' = "SOURCE_FORBIDDEN" /\
+    ~ENABLED ActivateConfig)]_vars
+NoCorruptPreparedInputFailure == [][~(PendingInputFailure /\ CanReadInputs /\
+    source.original = "DIGEST_MISMATCH" /\ failure' = "DIGEST_MISMATCH" /\ ~ENABLED ActivateConfig)]_vars
 =============================================================================

@@ -14,6 +14,8 @@ fault JobSchedulerLease cancel-version CancelVersionBound
 fault JobSchedulerPools cancel-cleanup CancelVersionBound
 fault JobSchedulerRetry duplicate-retry RetryIsSingle
 fault JobSchedulerRetry stale-retry RetryUsesAuthority
+fault JobSchedulerRetry retry-ignore-principal RetryReceiptsArePrivate
+fault JobSchedulerRetry retry-ignore-delegation RetryReceiptsArePrivate
 fault JobSchedulerPools retry-control RetryKeepsFailedParent
 fault JobSchedulerLease overbook-queue OrdinaryBackpressure
 fault JobSchedulerPools shared-interactive InteractiveIsolation
@@ -28,6 +30,7 @@ reach JobSchedulerLease NoRenewal
 reach JobSchedulerLease NoCancelWin
 reach JobSchedulerLease NoDeadlineFailure
 reach JobSchedulerRetry NoRetrySuccessor
+reach JobSchedulerRetry NoOtherRetryCallerRejected
 reach JobSchedulerPools NoIsolatedProgress
 reach JobSchedulerPools NoCleanupFailure
 reach JobSchedulerRestart NoRestartedWork

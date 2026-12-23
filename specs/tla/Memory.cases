@@ -12,7 +12,9 @@ fault MemorySources accept-revoked-observation SourcesValidAtObserve
 fault MemorySources drop-inherited-sources CorrectionContract
 fault MemoryConsolidation late-consolidation NoLateMemoryWrite
 fault MemoryRetention retention-from-valid ReadContract
+fault Memory review-from-slice ReadContract
 reach Memory NoCorrectedHistory
+reach Memory NoSplitReviewDeadline
 reach Memory NoIndependentForgottenCopy
 reach Memory NoDisabledForget
 reach MemoryConsolidation NoDispute

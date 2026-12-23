@@ -1,10 +1,15 @@
 base Reparse
 fault Reparse plaintext-fallback CandidateFromExactOriginal
 fault Reparse stale-reparse ReviewedDraftOnly
+fault Reparse skip-building SkipOnlyCandidate
+fault Reparse activate-stale-reparse ActivationUsesRequiredInputs
 reach Reparse NoDraftedCandidate
 reach Reparse NoMissingOriginalFailure
 reach Reparse NoCandidateDetail
 reach Reparse NoSkippedCandidate
+reach Reparse NoBuildingSkipBlocked
+reach Reparse NoRevokedPreparedInputFailure
+reach Reparse NoCorruptPreparedInputFailure
 base ReparseQueries
 fault ReparseQueries reparse-wrong-order ReparseListDelivery
 fault ReparseQueries reparse-incomplete-proof ReparseListDelivery

@@ -7,6 +7,11 @@ reach KnowledgeViews NoUnquotedSourceDenied
 reach KnowledgeViews NoManualWithoutModel
 reach KnowledgeViews NoWithdrawDuringRead
 reach KnowledgeViews NoReplacementBlocksActivation
+fault KnowledgeViews hide-compatible-view CompatibleViewRemainsReadable
+fault KnowledgeViews list-old-release-active GenerationListVisible
+reach KnowledgeViews NoCompatibleWikiDelivery
+reach KnowledgeViews NoRetiredWikiListedObsolete
+reach KnowledgeViews NoRetiredWikiDenied
 # Competing build attempts and cursor rotation have separate two-attempt bounds.
 base KnowledgeViewsOrdering
 fault KnowledgeViewsOrdering late-build ActivationFresh
@@ -15,6 +20,8 @@ fault KnowledgeViewsOrdering overwrite-hidden LatestNotHidden
 fault KnowledgeViewsOrdering stale-build-cas BuildCAS
 reach KnowledgeViewsOrdering NoManualBeforeFailedNew
 reach KnowledgeViewsOrdering NoOldFreshWiki
+fault KnowledgeViewsOrdering slot-as-generation-id ViewSelectionSafe
+reach KnowledgeViewsOrdering NoExplicitCurrentWiki
 base KnowledgeViewsWikiCursor
 fault KnowledgeViewsWikiCursor stale-wiki-page ViewReadsActualSources
 reach KnowledgeViewsWikiCursor NoWikiContinuation
@@ -36,6 +43,7 @@ base KnowledgeViewsGraph
 fault KnowledgeViewsGraph dangling-edges GraphIntegrity
 fault KnowledgeViewsGraph hidden-bridge GraphTraversalSafe
 reach KnowledgeViewsGraph NoVisibleTraversal
+reach KnowledgeViewsGraph NoCompatibleGraphDelivery
 reach KnowledgeViewsGraph NoHiddenBridgePruned
 reach KnowledgeViewsGraph NoHiddenEdgePruned
 reach KnowledgeViewsGraph NoGraphBudget
@@ -45,6 +53,7 @@ fault KnowledgeViewsGraph graph-hidden-partial GraphTraversalSafe
 fault KnowledgeViewsGraph graph-fresh-fallback ViewSelectionSafe
 fault KnowledgeViewsGraph graph-trust-anchor ViewSelectionSafe
 reach KnowledgeViewsGraph NoOldFreshGraph
+reach KnowledgeViewsGraph NoExplicitCurrentGraph
 reach KnowledgeViewsGraph NoMismatchedFreshGraph
 reach KnowledgeViewsGraph NoGraphBytes
 reach KnowledgeViewsGraph NoGraphNodeBytes
