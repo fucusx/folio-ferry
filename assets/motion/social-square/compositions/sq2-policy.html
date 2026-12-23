@@ -1,0 +1,279 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-white-ground, #FFFFFF);
+      font-family: "Outfit", sans-serif;
+    }
+
+    #s2-stage {
+      position: absolute;
+      inset: 0;
+    }
+
+    #s2-white-layer {
+      position: absolute;
+      inset: 0;
+      background: var(--color-white-ground, #FFFFFF);
+      z-index: 1;
+    }
+
+    #s2-mint-layer {
+      position: absolute;
+      inset: 0;
+      background: var(--color-accent-light, #5EEAD4);
+      z-index: 2;
+    }
+
+    #s2-dark-layer {
+      position: absolute;
+      inset: 0;
+      background: var(--color-dark-ground, #0B1D26);
+      z-index: 3;
+    }
+
+    #s2-glow {
+      position: absolute;
+      left: 40px;
+      top: 40px;
+      width: 1000px;
+      height: 1000px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(94, 234, 212, 0.16) 0%, rgba(11, 29, 38, 0) 68%);
+      pointer-events: none;
+    }
+
+    .s2-wrap {
+      position: absolute;
+      left: 220px;
+      top: 220px;
+      width: 640px;
+      height: 640px;
+    }
+
+    .s2-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    #s2-top-copy {
+      position: absolute;
+      left: 88px;
+      top: 76px;
+      z-index: 5;
+    }
+
+    #s2-bot-copy {
+      position: absolute;
+      right: 88px;
+      bottom: 76px;
+      text-align: right;
+      z-index: 5;
+    }
+
+    .s2-head {
+      font-family: "Outfit", sans-serif;
+      font-size: 72px;
+      font-weight: 600;
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      color: var(--color-dark-ink, #F8FAFC);
+    }
+
+    .s2-head-mint {
+      color: var(--color-accent-light, #5EEAD4);
+    }
+
+    #s2-cascade {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .s2-chip {
+      display: inline-block;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: #94B4C1;
+    }
+
+    .s2-sub {
+      margin-top: 10px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      color: #94B4C1;
+    }
+  </style>
+
+  <div id="root" data-composition-id="sq2-policy" data-width="1080" data-height="1080">
+    <div id="s2-stage" class="clip" data-start="0" data-duration="3.2">
+      <div id="s2-white-layer" data-layout-ignore>
+        <div id="s2-wrap-w" class="s2-wrap" data-layout-allow-overflow>
+          <svg class="s2-svg" viewBox="0 0 120 120" fill="none">
+            <defs id="s2-defs-w"></defs>
+            <g id="s2-rib-w"></g>
+          </svg>
+        </div>
+      </div>
+
+      <div id="s2-mint-layer" data-layout-ignore>
+        <div id="s2-wrap-m" class="s2-wrap" data-layout-allow-overflow>
+          <svg class="s2-svg" viewBox="0 0 120 120" fill="none">
+            <g id="s2-rib-m"></g>
+          </svg>
+        </div>
+      </div>
+
+      <div id="s2-dark-layer">
+        <div id="s2-glow" data-layout-ignore></div>
+        <div id="s2-wrap-d" class="s2-wrap" data-layout-allow-overflow>
+          <svg class="s2-svg" viewBox="0 0 120 120" fill="none">
+            <defs id="s2-defs-d"></defs>
+            <g id="s2-rib-d"></g>
+          </svg>
+        </div>
+
+        <div id="s2-top-copy">
+          <div class="s2-head">POLICY</div>
+          <div id="s2-cascade">
+            <span class="s2-chip" id="s2-n0">WIKI</span>
+            <span class="s2-chip" id="s2-n1">GRAPH</span>
+            <span class="s2-chip" id="s2-n2">CACHE</span>
+            <span class="s2-chip" id="s2-n3">MEMORY</span>
+          </div>
+        </div>
+
+        <div id="s2-bot-copy">
+          <div class="s2-head s2-head-mint">VIEW</div>
+          <div class="s2-sub">AUTHORIZED AT RELEASE</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const NS = "http://www.w3.org/2000/svg";
+      const RIBBONS = 8, SAMPLES = 38;
+      const defsW = document.getElementById("s2-defs-w"), defsD = document.getElementById("s2-defs-d");
+      const grpW = document.getElementById("s2-rib-w"), grpM = document.getElementById("s2-rib-m"), grpD = document.getElementById("s2-rib-d");
+      const pathsW = [], pathsM = [], pathsD = [], stopsW = [], stopsD = [];
+
+      function makeGrad(parent, id, spec) {
+        const lg = document.createElementNS(NS, "linearGradient");
+        lg.setAttribute("id", id); lg.setAttribute("gradientUnits", "userSpaceOnUse");
+        lg.setAttribute("x1", "0"); lg.setAttribute("y1", "18"); lg.setAttribute("x2", "0"); lg.setAttribute("y2", "102");
+        const nodes = spec.map(([off, col, op]) => {
+          const s = document.createElementNS(NS, "stop");
+          if (off !== null) s.setAttribute("offset", off);
+          s.setAttribute("stop-color", col); s.setAttribute("stop-opacity", op);
+          lg.appendChild(s); return s;
+        });
+        parent.appendChild(lg);
+        return { lg, nodes };
+      }
+
+      for (let i = 0; i < RIBBONS; i++) {
+        stopsW.push(makeGrad(defsW, "s2-wg-" + i, [["0%", "#0B1D26", "0.98"], [null, "#134E4A", "0.94"], [null, "#14B8A6", "0.48"], [null, "#0F3F3C", "1"], ["100%", "#0D9488", "0.94"]]));
+        stopsD.push(makeGrad(defsD, "s2-dg-" + i, [["0%", "#F8FAFC", "0.96"], [null, "#CCFBF1", "0.90"], [null, "#0F766E", "0.56"], [null, "#FFFFFF", "1"], ["100%", "#5EEAD4", "0.92"]]));
+        const pw = document.createElementNS(NS, "path"); pw.setAttribute("fill", "url(#s2-wg-" + i + ")"); grpW.appendChild(pw); pathsW.push(pw);
+        const pm = document.createElementNS(NS, "path"); pm.setAttribute("fill", "#0B1D26"); grpM.appendChild(pm); pathsM.push(pm);
+        const pd = document.createElementNS(NS, "path"); pd.setAttribute("fill", "url(#s2-dg-" + i + ")"); grpD.appendChild(pd); pathsD.push(pd);
+      }
+
+      function ribbonPath(pts) {
+        const n = pts.length, left = new Array(n), right = new Array(n);
+        for (let k = 0; k < n; k++) {
+          const [x, y, hw] = pts[k];
+          if (k === 0 || k === n - 1) { left[k] = [x - hw, y]; right[k] = [x + hw, y]; continue; }
+          const dx = pts[k + 1][0] - pts[k - 1][0], dy = pts[k + 1][1] - pts[k - 1][1];
+          const len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+          left[k] = [x + nx * hw, y + ny * hw]; right[k] = [x - nx * hw, y - ny * hw];
+        }
+        let d = "M" + left[0][0].toFixed(2) + " " + left[0][1].toFixed(2);
+        for (let k = 1; k < n; k++) d += " L" + left[k][0].toFixed(2) + " " + left[k][1].toFixed(2);
+        for (let k = n - 1; k >= 0; k--) d += " L" + right[k][0].toFixed(2) + " " + right[k][1].toFixed(2);
+        return d + " Z";
+      }
+
+      const state = { yTop: 18, yBot: 102, span: 32.5, shift: 17.0, tilt: 17.5, waveY: -11, baseHw: 2.78, floodMint: -0.04, floodDark: -0.18 };
+      const mintLayer = document.getElementById("s2-mint-layer");
+      const darkLayer = document.getElementById("s2-dark-layer");
+
+      function diagClip(p) {
+        const c = Math.max(-0.35, Math.min(1.5, p));
+        return `polygon(-30% 0%, ${(c * 138 - 28).toFixed(2)}% 0%, ${(c * 138).toFixed(2)}% 100%, -30% 100%)`;
+      }
+
+      function renderAll() {
+        const H = state.yBot - state.yTop;
+        for (let i = 0; i < RIBBONS; i++) {
+          const u = (i / (RIBBONS - 1)) * 2 - 1, x0 = 60 + u * state.span, yC = 60 - u * state.tilt + state.waveY;
+          const pts = new Array(SAMPLES + 1);
+          for (let s = 0; s <= SAMPLES; s++) {
+            const y = state.yTop + (s / SAMPLES) * H, d = (y - yC) / 9.5;
+            const mod = 1 - 0.52 * Math.exp(-Math.pow(d + 0.18, 2) * 1.8) + 0.24 * Math.exp(-Math.pow(d - 0.6, 2) * 1.5);
+            pts[s] = [x0 + state.shift * Math.tanh(d), y, state.baseHw * mod];
+          }
+          const dStr = ribbonPath(pts);
+          pathsW[i].setAttribute("d", dStr); pathsM[i].setAttribute("d", dStr); pathsD[i].setAttribute("d", dStr);
+          const pPre = Math.max(5, Math.min(85, ((yC - 10 - state.yTop) / H) * 100));
+          const pSh = Math.max(10, Math.min(90, ((yC - 2 - state.yTop) / H) * 100));
+          const pGl = Math.max(15, Math.min(95, ((yC + 5.5 - state.yTop) / H) * 100));
+          for (const g of [stopsW[i], stopsD[i]]) {
+            g.lg.setAttribute("y1", state.yTop.toFixed(1)); g.lg.setAttribute("y2", state.yBot.toFixed(1));
+            g.nodes[1].setAttribute("offset", pPre.toFixed(1) + "%");
+            g.nodes[2].setAttribute("offset", pSh.toFixed(1) + "%");
+            g.nodes[3].setAttribute("offset", pGl.toFixed(1) + "%");
+          }
+        }
+        mintLayer.style.clipPath = diagClip(state.floodMint);
+        darkLayer.style.clipPath = diagClip(state.floodDark);
+      }
+
+      gsap.set(["#s2-wrap-w", "#s2-wrap-m", "#s2-wrap-d"], { y: 0, scale: 1.44 });
+      gsap.set(["#s2-top-copy", "#s2-bot-copy"], { opacity: 0, y: 24 });
+      gsap.set(["#s2-n0", "#s2-n1", "#s2-n2", "#s2-n3"], { opacity: 1, y: 0, filter: "blur(0px)" });
+      gsap.set("#s2-glow", { opacity: 0 });
+      renderAll();
+
+      const tl = gsap.timeline({ paused: true });
+
+      // Pure Signal Mint diagonal Color Flood straight into Abyssal Waterway dark room
+      tl.to(state, { floodMint: 1.35, duration: 0.46, ease: "power2.inOut", onUpdate: renderAll }, 0.02);
+      tl.to(state, { floodDark: 1.35, duration: 0.52, ease: "power2.inOut", onUpdate: renderAll }, 0.10);
+      tl.fromTo("#s2-glow", { opacity: 0 }, { opacity: 1, duration: 0.60, ease: "power2.out" }, 0.26);
+
+      tl.fromTo(["#s2-wrap-w", "#s2-wrap-m", "#s2-wrap-d"], { scale: 1.44, y: 0 }, { scale: 0.78, y: 0, duration: 0.78, ease: "expo.out" }, 0.06);
+
+      tl.to(state, { yTop: 22, yBot: 98, span: 31, shift: 11.4, tilt: -14.5, waveY: 7.5, baseHw: 2.38, duration: 1.15, ease: "power2.inOut", onUpdate: renderAll }, 0.14);
+      tl.to(state, { span: 31, shift: 5.4, tilt: 13.5, waveY: 0, baseHw: 2.38, duration: 1.65, ease: "expo.out", onUpdate: renderAll }, 1.38);
+
+      tl.fromTo("#s2-top-copy", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.36, ease: "power4.out", immediateRender: false }, 0.40);
+      tl.fromTo("#s2-bot-copy", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.36, ease: "power4.out", immediateRender: false }, 0.48);
+
+      // Clean staggered purge: derived views dissolve cleanly away after full readable hold
+      for (let r = 0; r < 4; r++) {
+        const t0 = 1.56 + r * 0.10;
+        tl.fromTo("#s2-n" + r, { opacity: 1, y: 0, filter: "blur(0px)" }, { opacity: 0, y: 10, filter: "blur(5px)", duration: 0.20, ease: "power2.in", immediateRender: false }, t0);
+      }
+
+      tl.fromTo(["#s2-top-copy", "#s2-bot-copy"], { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: 0.22, ease: "power2.in", immediateRender: false }, 2.24);
+
+      // 2.28 - 3.16s: Glide cleanly to EXACT sq3-lockup mark slot: center (540, 365), size 420px => y=-175, scale=420/640
+      tl.fromTo("#s2-wrap-d", { y: 0, scale: 0.78 }, { y: -175, scale: 420 / 640, duration: 0.88, ease: "expo.out", immediateRender: false }, 2.28);
+      tl.fromTo("#s2-glow", { y: 0, opacity: 1 }, { y: -145, opacity: 0.78, duration: 0.88, ease: "expo.out", immediateRender: false }, 2.28);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["sq2-policy"] = tl;
+    })();
+  </script>
+</template>

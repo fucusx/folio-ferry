@@ -1,0 +1,30 @@
+base Settings
+base SettingsPreview
+base SettingsBuild
+base SettingsCleanup
+fault SettingsPreview stale-preview AcceptedPreview
+fault SettingsPreview stale-preview-budget AcceptedPreview
+fault SettingsBuild lift-on-failure RestrictionsHold
+fault SettingsCleanup skip-cleanup-confirm ConfirmedPlan
+fault Settings cross-target-config ConfigReadScope
+fault Settings defaults-deployment-override ConfigReadScope
+fault Settings ops-read-with-config ConfigReadScope
+fault Settings describe-static-max DescribeReadFields
+fault Settings explain-ignore-wanted ExplainReadScope
+fault Settings explain-reader-candidate ExplainReadScope
+fault SettingsBuild get-config-desired ConfigReadVersions
+fault SettingsBuild get-config-stale-policy ConfigReadVersions
+fault SettingsBuild expose-plan-audit ConfigReadVersions
+fault SettingsBuild explain-restricted-causes ExplainReadScope
+fault SettingsBuild explain-desired-values ExplainReadScope
+reach Settings NoPinnedReset
+reach SettingsBuild NoAsyncActivation
+reach SettingsBuild NoFailedRollback
+reach SettingsCleanup NoCleanupThenZero
+reach SettingsCleanup NoCleanupThenRestore
+reach Settings NoAuthorizedSettingsReads
+reach SettingsBuild NoConfigDuringBuild
+reach SettingsBuild NoConfigAfterFailure
+reach SettingsBuild NoScopedCandidateDiagnostic
+reach SettingsBuild NoRedactedDependencyCause
+reach SettingsPreview NoRevokedSettingsRead

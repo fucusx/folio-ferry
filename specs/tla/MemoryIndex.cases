@@ -1,0 +1,16 @@
+base MemoryIndex
+base MemoryIndexMigration
+base MemoryIndexReenable
+fault MemoryIndex read-default-key RecallUsesBinding
+fault MemoryIndex trust-unproven-index RecallUsesBinding
+fault MemoryIndexReenable read-old-generation RecallUsesBinding
+fault MemoryIndexMigration skip-delta SequentialCatchup
+fault MemoryIndexMigration stale-index-proof VerifiedActivation
+fault MemoryIndexMigration stale-activation-lease VerifiedActivation
+fault MemoryIndexMigration late-index-writer FreshOnlineWrite
+fault MemoryIndexMigration write-old-generation FreshOnlineWrite
+reach MemoryIndex NoHotReuse
+reach MemoryIndex NoFailClosedWithoutProof
+reach MemoryIndexMigration NoCaughtUpSwitch
+reach MemoryIndexMigration NoCandidateWriteVisible
+reach MemoryIndexReenable NoFreshReenable

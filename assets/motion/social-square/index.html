@@ -1,0 +1,106 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"color-white-ground","type":"color","label":"White Gallery Ground","default":"#FFFFFF"},
+    {"id":"color-white-ink","type":"color","label":"White Gallery Ink","default":"#0B1D26"},
+    {"id":"color-dark-ground","type":"color","label":"Waterway Dark Ground","default":"#0B1D26"},
+    {"id":"color-dark-ink","type":"color","label":"Titanium Ink","default":"#F8FAFC"},
+    {"id":"color-accent-light","type":"color","label":"Signal Mint (Dark)","default":"#5EEAD4"},
+    {"id":"color-accent-dark","type":"color","label":"Verdigris (Light)","default":"#0D9488"},
+    {"id":"brand-name","type":"string","label":"Brand Wordmark","default":"folio-ferry"},
+    {"id":"slogan-en","type":"string","label":"Primary Tagline","default":"Proven by source. Stopped on revoke."}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1080" />
+    <title>folio-ferry — Verifiable Knowledge Runtime Square (1:1)</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1080px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--color-white-ground, #FFFFFF);
+        font-family: "Outfit", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1080px;
+        overflow: hidden;
+      }
+      .scene-host {
+        position: absolute;
+        inset: 0;
+        width: 1080px;
+        height: 1080px;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="9"
+      data-width="1080"
+      data-height="1080"
+    >
+      <div
+        id="sq1-source"
+        class="scene-host"
+        data-composition-id="sq1-source"
+        data-composition-src="compositions/sq1-source.html"
+        data-track-kind="graphics"
+        data-start="0"
+        data-duration="2.8"
+        data-track-index="0"
+        data-width="1080"
+        data-height="1080"
+        style="z-index: 1"
+      ></div>
+
+      <div
+        id="sq2-policy"
+        class="scene-host"
+        data-composition-id="sq2-policy"
+        data-composition-src="compositions/sq2-policy.html"
+        data-track-kind="graphics"
+        data-start="2.8"
+        data-duration="3.2"
+        data-track-index="0"
+        data-width="1080"
+        data-height="1080"
+        style="z-index: 2"
+      ></div>
+
+      <div
+        id="sq3-lockup"
+        class="scene-host"
+        data-composition-id="sq3-lockup"
+        data-composition-src="compositions/sq3-lockup.html"
+        data-track-kind="graphics"
+        data-start="6.0"
+        data-duration="3.0"
+        data-track-index="0"
+        data-width="1080"
+        data-height="1080"
+        style="z-index: 3"
+      ></div>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

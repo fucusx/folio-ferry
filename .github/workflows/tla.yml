@@ -1,0 +1,44 @@
+name: TLA+ specifications
+
+on:
+  pull_request:
+    paths: ['specs/tla/**', '.github/workflows/tla.yml']
+  push:
+    branches: [main]
+    paths: ['specs/tla/**', '.github/workflows/tla.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  tlc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      # This repository uses SHA-256 Git objects; checkout must detect the object format.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch TLC 1.8.0
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla2tools.jar
+        run: |
+          curl -fsSL --retry 3 https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o "$TLA2TOOLS_JAR"
+          echo "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7  $TLA2TOOLS_JAR" | sha256sum -c -
+      - name: Check models and traces
+        id: models
+        env:
+          TLA2TOOLS_JAR: ${{ runner.temp }}/tla2tools.jar
+          TLC_OUTPUT_DIR: ${{ runner.temp }}/tla-logs
+        run: sh specs/tla/check.sh
+      - name: Retain configurations and traces
+        if: ${{ !cancelled() && (steps.models.outcome == 'success' || steps.models.outcome == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tlc-logs
+          path: |
+            ${{ runner.temp }}/tla-logs/**/tlc.log
+            ${{ runner.temp }}/tla-logs/**/case.cfg
+          retention-days: 7

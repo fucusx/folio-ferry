@@ -1,0 +1,15 @@
+base EngineLibrary
+base EnginePersonal
+base EngineModel
+fault EngineLibrary stale-proof VerifiedCutoverOnly
+fault EngineLibrary stale-wiki ReleasedPayloadStillEligible
+fault EngineLibrary lost-source ReleasedPayloadStillEligible
+fault EngineLibrary old-cache-generation ReleasedPayloadStillEligible
+fault EnginePersonal ignore-forget ReleasedPayloadStillEligible
+fault EngineModel late-model-result ReleasedPayloadStillEligible
+fault EngineModel skip-policy-epoch ReleasedPayloadStillEligible
+reach EngineLibrary NoEditedWikiAfterCutover
+reach EngineLibrary NoWithdrawnWikiDenied
+reach EnginePersonal NoForgottenCacheDenialAfterCutover
+reach EngineModel NoAcceptedModelResult
+reach EngineModel NoLateResultDeniedAfterDisable

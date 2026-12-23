@@ -1,0 +1,67 @@
+base Catalog
+base CatalogLibrary
+base CatalogArchive
+base CatalogQueries
+fault Catalog acl-open ReadyRequiresProof
+fault Catalog wrong-parent CatalogCASAndOwnership
+fault Catalog stale-version CatalogCASAndOwnership
+fault Catalog delete-nonempty ParentConsistency
+fault Catalog delete-published DeletionGuards
+fault Catalog public-history Visibility
+fault Catalog closed-empty-head DocumentRoles
+fault Catalog reader-head-version Visibility
+fault Catalog public-draft Visibility
+fault Catalog publisher-history-list DocumentRoles
+fault CatalogQueries unchecked-source CurrentSources
+fault CatalogQueries parent-only CollectionACL
+fault CatalogQueries ignore-tag-filter FirstPageCorrect
+fault CatalogQueries ignore-collection-filter FirstPageCorrect
+fault CatalogQueries preauth-page FirstPageCorrect
+fault CatalogQueries preauth-bytes FirstPageCorrect
+fault CatalogQueries hidden-next FirstPageCorrect
+fault CatalogQueries restart-stale ResumeMustReject
+fault CatalogQueries unbound-query ResumeMustReject
+fault CatalogQueries unbound-target ResumeMustReject
+fault CatalogQueries unbound-actor ResumeMustReject
+fault CatalogQueries unbound-subject ResumeMustReject
+fault CatalogQueries unbound-delegation ResumeMustReject
+fault CatalogQueries unbound-version ResumeMustReject
+fault CatalogQueries bind-hidden-head ResumeMustReject
+fault CatalogQueries unbound-epoch ResumeMustReject
+fault CatalogQueries unbound-policy ResumeMustReject
+fault CatalogQueries unbound-expiry ResumeMustReject
+fault CatalogLibrary delete-active-library DeletionGuards
+fault CatalogLibrary delete-busy DeletionGuards
+fault CatalogArchive delete-nonempty-library ParentConsistency
+fault CatalogArchive restore-unchecked RestoreRequiresRevalidation
+fault CatalogArchive edit-archived ArchivedCatalogFrozen
+fault CatalogArchive stale-read CurrentReadHandle
+fault CatalogArchive stale-worker CurrentWorkerHandle
+reach Catalog NoDirectDocumentRead
+reach Catalog NoWithdrawDiscardDelete
+reach Catalog NoDiscardPreservesPublished
+reach Catalog NoRetiredCollection
+reach CatalogLibrary NoArchivedDeletion
+reach CatalogArchive NoRestoreRejectsOldHandles
+reach CatalogArchive NoRestoredFreshHandles
+reach CatalogArchive NoArchivedMetadataOnly
+reach Catalog NoDormantHead
+reach CatalogQueries NoPublisherDraft
+reach CatalogQueries NoUsableEvidence
+reach CatalogQueries NoWithdrawnDependency
+reach CatalogQueries NoUnprovenDependency
+reach CatalogQueries NoChildOnlyRead
+reach CatalogQueries NoCollectionBytePage
+reach CatalogQueries NoDocumentPage
+reach CatalogQueries NoRevisionPage
+reach CatalogQueries NoPublisherDraftList
+reach CatalogQueries NoPublisherHistoryDenied
+reach CatalogQueries NoReaderDraftDenied
+reach CatalogQueries NoCollectionHiddenTail
+reach CatalogQueries NoDocumentHiddenTail
+reach CatalogQueries NoExpiredCursor
+reach CatalogQueries NoChangedDelegation
+reach CatalogQueries NoChangedCollectionVersion
+reach CatalogQueries NoChangedHistorySources
+reach CatalogQueries NoReaderContinuesAfterDiscard
+reach CatalogQueries NoRestoredCursor

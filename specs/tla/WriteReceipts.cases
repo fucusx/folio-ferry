@@ -1,0 +1,11 @@
+base WriteReceipts
+fault WriteReceipts omit-binding ReplayUsesExactContext
+fault WriteReceipts ignore-presence ReplayUsesExactContext
+fault WriteReceipts skip-current-auth ReplayUsesExactContext
+fault WriteReceipts purge-live-job VersionAndLifetime
+fault WriteReceipts without-reconciliation NoNewIntentWithoutReconcile
+fault WriteReceipts reuse-expired-key NewIntentUsesNewKey
+fault WriteReceipts leak-after-delete ReplayUsesExactContext
+reach WriteReceipts NoReplayWhilePendingPastTTL
+reach WriteReceipts NoRedactedDeletedReplay
+reach WriteReceipts NoNewIntentAfterReconcile

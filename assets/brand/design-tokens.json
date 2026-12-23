@@ -1,0 +1,68 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "brand": {
+    "name": "folio-ferry",
+    "category": "Verifiable Knowledge Runtime",
+    "axis": "SOURCE -> POLICY -> VIEW",
+    "tagline": {
+      "zh": "有据可查，撤权即止。",
+      "en": "Proven by source. Stopped on revoke."
+    },
+    "defaultEdition": "verdigris"
+  },
+  "color": {
+    "verdigris": {
+      "dark": {
+        "ground": "#0B1D26",
+        "surface": "#102834",
+        "border": "#1F3F4F",
+        "ink": "#F8FAFC",
+        "inkMuted": "#94B4C1",
+        "accent": "#5EEAD4",
+        "accentDeep": "#0F766E",
+        "revoke": "#FB7185"
+      },
+      "light": {
+        "ground": "#FFFFFF",
+        "surface": "#F4F8F7",
+        "border": "#D7E6E3",
+        "ink": "#0B1D26",
+        "inkMuted": "#47626E",
+        "accent": "#0D9488",
+        "accentDeep": "#115E59",
+        "revoke": "#E11D48"
+      }
+    },
+    "editions": {
+      "klein": { "darkAccent": "#818CF8", "lightAccent": "#4F46E5" },
+      "ikeda": { "darkAccent": "#A1A1AA", "lightAccent": "#52525B" },
+      "cruzdiez": { "darkAccent": "#FF5526", "lightAccent": "#EA580C" },
+      "turrell": { "darkAccent": "#38BDF8", "lightAccent": "#0284C7" }
+    }
+  },
+  "typography": {
+    "display": {
+      "family": "'Outfit', 'PingFang SC', 'Noto Sans SC', sans-serif",
+      "weight": 600,
+      "letterSpacing": "-0.03em"
+    },
+    "body": {
+      "family": "'Inter', 'PingFang SC', 'Noto Sans SC', sans-serif",
+      "weight": 400,
+      "lineHeight": 1.6
+    },
+    "mono": {
+      "family": "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+      "weight": 500,
+      "letterSpacing": "0.12em"
+    }
+  },
+  "mark": {
+    "name": "Riley Continuum",
+    "viewBox": "0 0 120 120",
+    "lockupViewBox": "0 0 288 96",
+    "safeMarginRatio": 0.18,
+    "minIconPx": 16,
+    "minLockupHeightPx": 24
+  }
+}

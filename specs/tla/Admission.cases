@@ -1,0 +1,11 @@
+base Admission
+fault Admission connection-identity AdmissionIsRequestBound
+fault Admission allow-self-asserted AdmissionIsRequestBound
+fault Admission extend-deadline AdmissionIsRequestBound
+fault Admission invalid-envelope AdmissionIsRequestBound
+fault Admission public-current-version PublicOutputBoundaries
+fault Admission oversized-ok PublicOutputBoundaries
+reach Admission NoUDSPeerChanges
+reach Admission NoRedactedReaderConflict
+reach Admission NoOversizedObjectDenial
+reach Admission NoExpiredRequestDenial

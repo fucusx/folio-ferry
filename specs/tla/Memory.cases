@@ -1,0 +1,23 @@
+base Memory
+base MemorySources
+base MemoryRetention
+base MemoryConsolidation
+fault Memory overwrite-timeline CorrectionContract
+fault Memory historical-forget-bypass ForgetBlocksHistory
+fault Memory copy-agent IndependentDraft
+fault Memory copy-stale-confirmation IndependentDraft
+fault MemorySources copy-dependent IndependentDraft
+fault MemoryConsolidation copy-derived IndependentDraft
+fault MemorySources accept-revoked-observation SourcesValidAtObserve
+fault MemorySources drop-inherited-sources CorrectionContract
+fault MemoryConsolidation late-consolidation NoLateMemoryWrite
+fault MemoryRetention retention-from-valid ReadContract
+fault Memory review-from-slice ReadContract
+reach Memory NoCorrectedHistory
+reach Memory NoSplitReviewDeadline
+reach Memory NoIndependentForgottenCopy
+reach Memory NoDisabledForget
+reach MemoryConsolidation NoDispute
+reach MemorySources NoRevokedMemorySource
+reach MemoryRetention NoBackdatedStale
+reach MemoryRetention NoRecordedExpiry
